@@ -394,13 +394,17 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
             formattedValue = this.parseInternationalCurrency(value);
         }
 
+        // 0 is a digit count too (a bare `||` would fall back to the currency's own two decimals)
+        const min = minimumFractionDigits ?? precision;
+        const max = maximumFractionDigits ?? precision;
+        // precision only fills a bound left unset, so it yields to the bound that was set; Intl throws when min > max
+        const crossed = min > max;
         const formatter = new Intl.NumberFormat(localeCode, {
             style: 'currency',
             currency: this.#getFinalCurrency(),
             currencyDisplay: currencyDisplay,
-            // 0 is a digit count too (a bare `||` would fall back to the currency's own two decimals)
-            minimumFractionDigits: minimumFractionDigits ?? precision,
-            maximumFractionDigits: maximumFractionDigits ?? precision,
+            minimumFractionDigits: crossed && minimumFractionDigits == null ? max : min,
+            maximumFractionDigits: crossed && maximumFractionDigits == null ? min : max,
         });
 
         const formatted = formatter.format(Number(formattedValue));
