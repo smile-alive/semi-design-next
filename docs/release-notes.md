@@ -721,6 +721,7 @@
 - 破坏性：设置 `timeZone` 后，字符串 `value` 按目标时区的钟点解析；`onChange` 的字符串是目标时区的钟点，即输入框文字（原来按系统时区格式化），日期与 `disabledTime` 的参数为 `TZDate`，序列化时带偏移而不是 `Z`。受控时切换 `timeZone` 按新时区重读 `value`。
 - `ref.focus()` 聚焦触发器内第一个可聚焦元素，没有时聚焦根元素（自定义触发器同样可用）；`ref.blur()` 让触发器或面板内当前聚焦的元素失焦。
 - 行为变化：焦点离开输入框与面板（如在输入框上按 Tab）时关闭面板，不触发 `onBlur`（`onBlur` 仍只在点击外部时触发）。
+- 打开时变为 `disabled` 后，退场中的面板不再响应键盘选择，不触发 `onChange`。
 - 受控 `open` 时点击外部会调用 `onOpenChange(false)` 与 `onBlur`；`open={undefined}` 按非受控；`value` 为 `null` 是受控空值，时间戳 `0` 有效；`hourStep` 等非正整数抛 `RangeError`。
 - Vue：`v-model`（`modelValue`）与 `v-model:open`；清空时单选上报 `undefined`、范围上报 `[]`；`triggerRender` 改 `#trigger`，`panelHeader`、`panelFooter`、`panels` 改 `#panelHeader`、`#panelFooter`、`#panel`。
 - Solid：`ref` 是 `.semi-timepicker` 根元素，`focus()` 套用 `preventScroll` 属性，不提供 `TimePickerHandle`；`autoFocus` 写作 `autofocus`（Vue、Svelte 同），`onFocus` 收到原生 `FocusEvent`（`onBlur` 仍为点击外部的 `MouseEvent`）；`style` 与 `styles` 的值接受对象或字符串。
