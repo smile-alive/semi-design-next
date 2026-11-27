@@ -207,6 +207,7 @@
 - 值超过 `max` 时向上、低于 `min` 时向下的步进被拒绝，按钮不可用，按钮与方向键都不改值；朝范围内步进落回边界，离边界不足一个 `step` 时落在边界上。
 - 破坏性（类型）：`onChange`、`onNumberChange` 的事件参数改为必填的 `InputNumberChangeEvent`，不再有 `null`；`onUpClick`、`onDownClick` 为 `PointerEvent<HTMLSpanElement>`，`onFocus`、`onBlur` 为 `FocusEvent<HTMLDivElement>`。
 - 开启 `scientificNotation` 时失焦格式化不触发 `onChange`；货币模式下 `parser` 收到字符串。
+- 货币模式下 `precision` 只补齐没传的 `minimumFractionDigits`、`maximumFractionDigits`，与显式传入的一侧冲突时让位（如 `precision={2}` 加 `maximumFractionDigits={0}` 显示整数），不再抛 RangeError；两侧都显式传入且最小值大于最大值时仍由 `Intl.NumberFormat` 抛错。
 - Vue：`v-model` 绑定 `modelValue`（`number | string`，清空为 `''`），不支持修饰符；回调改为事件 `change`、`numberChange`、`upClick`、`downClick`、`focus`、`blur`、`keydown`。
 - Vue：`prefix`、`suffix`、`insetLabel`、`clearIcon`、`addonBefore`、`addonAfter` 改为同名插槽；`class`、`style` 落在外层 `.semi-input-number`，其余属性落在原生 input。
 - Solid：`ref` 是 `.semi-input-number` 根元素，其 `focus()`、`blur()` 作用于原生 input，`focus()` 套用 `preventScroll` 属性；原生 input 用 `inputRef` 取得，不提供 `InputNumberHandle`。`onUpClick`、`onDownClick` 的 `e` 为原生 `PointerEvent`，长按连发期间沿用开始按下的那次事件；`onFocus`、`onBlur` 为原生 `FocusEvent`。
