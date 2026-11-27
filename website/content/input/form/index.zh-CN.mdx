@@ -2408,16 +2408,16 @@ import { FormErrorMessage } from '@fibrae/semi-ui-svelte';
 
 ### ARIA
 
-- [aria-labelledby](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-labelledby)、for
+- [aria-labelledby](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-labelledby)、for
     - Field 组件，会自动添加 label DOM。控件的 id 取 `props.id`，未传入时自动生成；label 的 `for` 属性与该 id 相同；label 的 id 属性为 `${控件 id}-label`;
     - 当 Form 或者 Field 的 props.labelPosition 设置为 inset时，此时不存在 label 标签，而是 div 标签。insetLabel 对应的 div 标签会被自动追加 id，值与上述 label 的 id 相同，对应 Field 组件的 `aria-labelledby`。不支持内嵌标签的字段按 top 布局，`aria-labelledby` 指向实际渲染的 label
     - Field 组件会被自动追加 `aria-labelledby`，值与上述 label 的id 相同；使用方传入的 `aria-labelledby` 排在前面，两者合并而不是覆盖
-- [aria-required](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/ARIA_Techniques/Using_the_aria-required_attribute)
+- [aria-required](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-required)
     - 当 Field 配置了必填时（即 props.rules 中包含 required: true 或 props.label 配置了 required: true 且没有 optional: true；Form 配置了 schema 时只看 label），Field 组件会被自动追加 aria-required = true（CheckboxGroup、Slider、Upload 和单个 Radio 除外）；字段上显式传入的 aria-required 优先
-- [aria-invalid](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/ARIA_Techniques/Using_the_aria-invalid_attribute) 、[aria-errormessage](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Attributes/aria-errormessage)
+- [aria-invalid](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-invalid) 、[aria-errormessage](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-errormessage)
     - 当 Field 校验未通过，或 validateStatus 为 error 时，Field 组件会被自动添加 `aria-invalid` = true 属性。
     - 当 Field 校验未通过时，Field 组件会被自动追加 `aria-errormessage` 属性，值为 errorMessage 所对应DOM元素的 id （格式: `${控件 id}-errormessage`）；CheckboxGroup 落在组内每个 checkbox 上。
-- [aria-describedby](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/ARIA_Techniques/Using_the_aria-describedby_attribute)
+- [aria-describedby](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-describedby)
     - 当 Field 配置了 `helpText` 或 `extraText` 时，Field 组件会被自动添加 `aria-describedby` 属性，值为 helpText、extraText 所对应DOM元素的 id （格式：`${控件 id}-helpText` 、`${控件 id}-extraText`）；使用方传入的 `aria-describedby` 排在前面，两者合并而不是覆盖
 
 ## 文案规范
