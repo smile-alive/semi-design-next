@@ -278,6 +278,10 @@ export default class TimePickerFoundation<P extends TimePickerBaseProps = TimePi
     }
 
     handlePanelChange = (result: { timeStampValue: number }, index = 0) => {
+        // the panel of a picker disabled while open plays its exit with the keyboard focus still in a list
+        if (this.getProp('disabled')) {
+            return;
+        }
         const formatToken = this.getValidFormat();
         const dateFnsLocale = this.getProp('dateFnsLocale');
         const oldValue: Date[] = this.getState('value');
