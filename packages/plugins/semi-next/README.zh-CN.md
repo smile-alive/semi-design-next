@@ -80,6 +80,6 @@ Turbopack 的 `*.css` 规则不改变模块类型，应用自己的 `*.module.cs
 ## 开发
 
 - `pnpm --filter @fibrae/semi-next build`：`vp pack` 构建。
-- `pnpm --filter @fibrae/semi-next test`：先构建，再用 `test/run.ts` 验证返回的 `transpilePackages`、`turbopack.rules`（loader 路径指向已发布文件，`*.css` 规则不带 `as` 以保留 CSS Modules）、`webpack()` 何时挂插件，以及 `prefixCls` 与 Turbopack 下的选项校验。
+- `vp test run --project plugins packages/plugins/semi-next`（在仓库根目录运行，先执行 `vp run --filter './packages/plugins/**' build`）：用 `__tests__/next.test.ts` 验证返回的 `transpilePackages`、`turbopack.rules`（loader 路径指向已发布文件，`*.css` 规则不带 `as` 以保留 CSS Modules）、`webpack()` 何时挂插件，以及 `prefixCls` 与 Turbopack 下的选项校验。
 
 通用命令见根目录 [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令)。

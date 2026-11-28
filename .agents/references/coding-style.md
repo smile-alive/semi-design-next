@@ -101,5 +101,5 @@ TS/TSX 源码中工具决定不了的写法。格式（含 `sortImports`）交�
 ## Node 脚本
 
 - 根 `package.json` 是 `"type": "module"`。脚本写成 `.ts`，由 Node 26 的类型剥离直接运行（`node scripts/x.ts`）：只用可擦除语法（不写 `enum`、namespace、参数属性），纯类型导入写 `import type`，相对导入带 `.ts` 后缀。
-- `tsconfig.node.json` 检查根配置、`scripts/`、`packages/*/scripts`、`packages/*/test/run.ts` 和 `vitest/packed`；website 下的脚本由 `website/tsconfig.json` 检查。
+- `tsconfig.node.json` 检查根配置、`scripts/`、`packages/*/scripts`、`packages/plugins/*/__tests__` 和 `vitest/packed`；website 下的脚本由 `website/tsconfig.json` 检查。
 - 解析源码做统计或 codemod 见 [ast](ast.md)。

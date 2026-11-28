@@ -51,7 +51,22 @@ const commonBrowser: TestProjectInlineConfiguration = {
     },
 };
 
-export const testProjects = [common, commonSsr, commonBrowser, ...testFrameworks.flatMap((framework) => framework.projects)];
+// Plugin tests run real bundlers against each plugin's built dist, so they need the plugin packages built first; the
+// project exists only when named (`--project plugins`), which keeps `pnpm test` and coverage runnable without a build
+const pluginsSelected = process.argv.some((arg, index) => arg === '--project=plugins' || (arg === '--project' && process.argv[index + 1] === 'plugins'));
+const plugins: TestProjectInlineConfiguration = {
+    extends: true,
+    test: {
+        ...nodeBase,
+        name: 'plugins',
+        include: ['packages/plugins/{semi-vite,semi-webpack,semi-rspack,semi-next,semi-nuxt}/__tests__/*.test.ts'],
+        // a cold loadNuxt and the bundler builds outlast the 5s default
+        testTimeout: 60_000,
+        hookTimeout: 60_000,
+    },
+};
+
+export const testProjects = [common, commonSsr, commonBrowser, ...testFrameworks.flatMap((framework) => framework.projects), ...(pluginsSelected ? [plugins] : [])];
 
 const coverages = testFrameworks.flatMap((framework) => (framework.coverage ? [framework.coverage] : []));
 

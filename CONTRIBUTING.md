@@ -108,7 +108,7 @@ pnpm build                   # 构建所有包到各自的 dist/，UI 包同时�
 pnpm build:agent-docs        # 生成 UI、AI、图标包的 docs/，并把 API 表的英文说明写进 dist 的类型声明，需先构建各包
 pnpm build:icon              # 由 SVG 重新生成 core 数据及各框架的图标和插画组件
 pnpm test:packed             # 在临时 Vite + React 19 应用中安装并构建打包产物，需先运行 build
-pnpm test:plugins            # 各插件包的冒烟测试，需先运行 build
+pnpm test:plugins            # 构建插件的 Vitest 测试（plugins 项目），需先构建插件包
 
 pnpm check:changed           # 日常：只检查相对 release 改动的文件，测试只跑受改动影响的用例，不含浏览器测试
 pnpm check                   # 提交前：全量 lint、格式、单元与 SSR 测试，不含浏览器测试

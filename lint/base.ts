@@ -68,7 +68,7 @@ export const baseOverrides: OxlintOverride[] = [
             'packages/semi-icons-react/src/**',
             'packages/shared/semi-{animation,icons-core,polyfill}/src/**',
             'packages/plugins/*/src/**',
-            'packages/plugins/*/test/run.ts',
+            'packages/plugins/{semi-vite,semi-webpack,semi-rspack,semi-next,semi-nuxt}/__tests__/*.test.ts',
             'lint/**',
             'scripts/**',
             'packages/**/scripts/**',

@@ -24,8 +24,7 @@
         "README.md"
     ],
     "scripts": {
-        "build": "vp pack",
-        "test": "node test/run.ts"
+        "build": "vp pack"
     },
     "dependencies": {
         "css-loader": "catalog:",

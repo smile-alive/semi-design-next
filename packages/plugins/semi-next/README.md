@@ -80,6 +80,6 @@ The Turbopack `*.css` rule does not change the module type, so your own `*.modul
 ## Development
 
 - `pnpm --filter @fibrae/semi-next build`: builds with `vp pack`.
-- `pnpm --filter @fibrae/semi-next test`: builds first, then uses `test/run.ts` to verify the returned `transpilePackages` and `turbopack.rules` (loader paths point at published files, and the `*.css` rule has no `as`, which keeps CSS Modules), when `webpack()` attaches the plugin, and the option checks for `prefixCls` and Turbopack.
+- `vp test run --project plugins packages/plugins/semi-next` (from the repository root, after `vp run --filter './packages/plugins/**' build`): uses `__tests__/next.test.ts` to verify the returned `transpilePackages` and `turbopack.rules` (loader paths point at published files, and the `*.css` rule has no `as`, which keeps CSS Modules), when `webpack()` attaches the plugin, and the option checks for `prefixCls` and Turbopack.
 
 For general commands, see [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令) at the repository root.

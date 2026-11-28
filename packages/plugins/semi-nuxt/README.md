@@ -74,6 +74,6 @@ noExternal and the dev pre-bundling of `omitCss` are implemented in the semi-vit
 ## Development
 
 - `pnpm --filter @fibrae/semi-nuxt build`: builds with `vp pack`.
-- `pnpm --filter @fibrae/semi-nuxt test`: builds first, then uses `test/run.ts` to load the module through `loadNuxt` from `@nuxt/kit` and trigger `vite:extend`. It asserts that the semi-vite plugin is registered and that options under the `semi` key reach the plugin as they are. It also asserts that `features.inlineStyles` is `false` when unset, and keeps its value when set explicitly through overrides, the old key `experimental.inlineSSRStyles`, `test/inline-styles/nuxt.config.ts` or `test/inline-styles-rc/.nuxtrc`.
+- `vp test run --project plugins packages/plugins/semi-nuxt` (from the repository root, after `vp run --filter './packages/plugins/**' build`): uses `__tests__/nuxt.test.ts` to load the module through `loadNuxt` from `@nuxt/kit` and trigger `vite:extend`. It asserts that the semi-vite plugin is registered and that options under the `semi` key reach the plugin as they are. It also asserts that `features.inlineStyles` is `false` when unset, and keeps its value when set explicitly through overrides, the old key `experimental.inlineSSRStyles`, `__tests__/inline-styles/nuxt.config.ts` or `__tests__/inline-styles-rc/.nuxtrc`.
 
 For general commands, see [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令) at the repository root.

@@ -74,6 +74,6 @@ noExternal、`omitCss` 的 dev 预构建都在 semi-vite 插件内实现，见�
 ## 开发
 
 - `pnpm --filter @fibrae/semi-nuxt build`：`vp pack` 构建。
-- `pnpm --filter @fibrae/semi-nuxt test`：先构建，再用 `test/run.ts` 经 `@nuxt/kit` 的 `loadNuxt` 加载模块，触发 `vite:extend` 断言 semi-vite 插件已注册，且 `semi` 配置键的选项原样到达插件；并断言未设置 `features.inlineStyles` 时为 `false`，经 overrides、旧键 `experimental.inlineSSRStyles`、`test/inline-styles/nuxt.config.ts` 或 `test/inline-styles-rc/.nuxtrc` 显式设置时保留原值。
+- `vp test run --project plugins packages/plugins/semi-nuxt`（在仓库根目录运行，先执行 `vp run --filter './packages/plugins/**' build`）：用 `__tests__/nuxt.test.ts` 经 `@nuxt/kit` 的 `loadNuxt` 加载模块，触发 `vite:extend` 断言 semi-vite 插件已注册，且 `semi` 配置键的选项原样到达插件；并断言未设置 `features.inlineStyles` 时为 `false`，经 overrides、旧键 `experimental.inlineSSRStyles`、`__tests__/inline-styles/nuxt.config.ts` 或 `__tests__/inline-styles-rc/.nuxtrc` 显式设置时保留原值。
 
 通用命令见根目录 [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令)。

@@ -22,8 +22,7 @@
         "README.md"
     ],
     "scripts": {
-        "build": "vp pack",
-        "test": "node test/run.ts"
+        "build": "vp pack"
     },
     "dependencies": {
         "@fibrae/semi-vite-plugin": "workspace:*",
