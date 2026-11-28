@@ -1,0 +1,139 @@
+---
+frameworks: [react, vue, solid, svelte]
+title: AI 编码助手
+icon: doc-code
+order: 3
+brief: 让 Claude Code、Cursor、Copilot 等编码 agent 读 Semi Design Next 的文档，按真实 API 写代码。
+---
+
+## 为什么要单独给 agent 准备文档
+
+编码 agent 记得的多是上游 Semi Design（`@douyinfe/semi-ui`）的写法。Semi Design Next 不兼容上游，包名、部分属性、受控规则和样式定制方式都变了，agent 照记忆写出的代码常常装不上或跑不对。
+
+所以 Semi Design Next 为每个框架生成了一份给 agent 读的英文文档，从文档站的页面自动转换，内容与站点一致。agent 先读规则，再读用到的组件页，就能按当前版本的 API 写代码。
+
+## 文档在哪里
+
+| 位置       | 地址                                        | 适用场景                                               |
+| ---------- | ------------------------------------------- | ------------------------------------------------------ |
+| npm 包内   | `node_modules/<包名>/docs/llms.txt`         | 本地项目里的 agent，内容与安装的版本一致，优先使用     |
+| 文档站索引 | https://semi-design-next.pages.dev/llms.txt | 按框架列出各自的索引，适合读不到 `node_modules` 的工具 |
+| 文档站单页 | 页面地址去掉末尾的 `/`，换成 `.md`          | 只想给 agent 一个组件的说明时直接贴链接                |
+
+单页的例子：React 的 Button 页是 https://semi-design-next.pages.dev/en-US/react/basic/button/ ，对应的 Markdown 是 https://semi-design-next.pages.dev/en-US/react/basic/button.md 。
+
+UI、AI、图标三类包各带自己的 `docs/`：
+
+<Framework only="react">
+
+- `@fibrae/semi-ui-react/docs/llms.txt`：组件库的规则和每个组件的页面，另有 `changes-from-semi.md` 列出相对上游的全局变化。
+- `@fibrae/semi-ai-react/docs/llms.txt`：Chat、AIChatInput、AIChatDialogue 等 AI 组件。
+- `@fibrae/semi-icons-react/docs/llms.txt`：图标用法，另有 `icon-names.md` 列出全部图标与插画的导出名。
+
+</Framework>
+
+<Framework only="vue">
+
+- `@fibrae/semi-ui-vue/docs/llms.txt`：组件库的规则和每个组件的页面，另有 `changes-from-semi.md` 列出相对上游的全局变化。
+- `@fibrae/semi-ai-vue/docs/llms.txt`：Chat、AIChatInput、AIChatDialogue 等 AI 组件。
+- `@fibrae/semi-icons-vue/docs/llms.txt`：图标用法，另有 `icon-names.md` 列出全部图标与插画的导出名。
+
+</Framework>
+
+<Framework only="solid">
+
+- `@fibrae/semi-ui-solid/docs/llms.txt`：组件库的规则和每个组件的页面，另有 `changes-from-semi.md` 列出相对上游的全局变化。
+- `@fibrae/semi-ai-solid/docs/llms.txt`：Chat、AIChatInput、AIChatDialogue 等 AI 组件。
+- `@fibrae/semi-icons-solid/docs/llms.txt`：图标用法，另有 `icon-names.md` 列出全部图标与插画的导出名。
+
+</Framework>
+
+<Framework only="svelte">
+
+- `@fibrae/semi-ui-svelte/docs/llms.txt`：组件库的规则和每个组件的页面，另有 `changes-from-semi.md` 列出相对上游的全局变化。
+- `@fibrae/semi-ai-svelte/docs/llms.txt`：Chat、AIChatInput、AIChatDialogue 等 AI 组件。
+- `@fibrae/semi-icons-svelte/docs/llms.txt`：图标用法，另有 `icon-names.md` 列出全部图标与插画的导出名。
+
+</Framework>
+
+## 文档里有什么
+
+`llms.txt` 开头是使用规则，写的是 agent 最容易按上游记忆写错的地方：包名与导入路径、用 `--semi-*` CSS 变量定制主题、用 `classNames` 与 `styles` 改内部元素的样式、`undefined` 与 `null` 的受控区别、只内置 `zh_CN` 和 `en_US` 两个语言包，以及当前框架特有的写法。规则后面按分类列出每个组件的页面。
+
+每个组件页只保留当前框架的内容：
+
+- 用法说明和本框架 demo 的完整源码，可以直接运行；
+- 属性、事件、方法表，带类型和默认值；
+- 组件的主题 token 表；
+- 页末附该组件相对 Semi Design 的变化。
+
+组件页较长，规则里提示 agent 搜索 `## API reference` 或属性名，不必整页读完。
+
+## 在项目里接入
+
+把下面这段写进项目给 agent 的规则文件（`AGENTS.md`、`CLAUDE.md`、`.cursor/rules/` 或 `.github/copilot-instructions.md`），agent 每次写组件代码前就会先读文档：
+
+<Framework only="react">
+
+```md
+## UI 组件
+
+本项目使用 Semi Design Next（`@fibrae/semi-ui-react`），它不兼容 Semi Design（`@douyinfe/semi-ui`），不要按 Semi Design 的记忆写属性。
+写组件代码前，先读 `node_modules/@fibrae/semi-ui-react/docs/llms.txt` 的规则，再读用到的每个组件的页面。
+AI 组件读 `node_modules/@fibrae/semi-ai-react/docs/llms.txt`；图标名只用 `node_modules/@fibrae/semi-icons-react/docs/icon-names.md` 里列出的。
+```
+
+</Framework>
+
+<Framework only="vue">
+
+```md
+## UI 组件
+
+本项目使用 Semi Design Next（`@fibrae/semi-ui-vue`），它不兼容 Semi Design（`@douyinfe/semi-ui`），不要按 Semi Design 的记忆写属性。
+写组件代码前，先读 `node_modules/@fibrae/semi-ui-vue/docs/llms.txt` 的规则，再读用到的每个组件的页面。
+AI 组件读 `node_modules/@fibrae/semi-ai-vue/docs/llms.txt`；图标名只用 `node_modules/@fibrae/semi-icons-vue/docs/icon-names.md` 里列出的。
+```
+
+</Framework>
+
+<Framework only="solid">
+
+```md
+## UI 组件
+
+本项目使用 Semi Design Next（`@fibrae/semi-ui-solid`），它不兼容 Semi Design（`@douyinfe/semi-ui`），不要按 Semi Design 的记忆写属性。
+写组件代码前，先读 `node_modules/@fibrae/semi-ui-solid/docs/llms.txt` 的规则，再读用到的每个组件的页面。
+AI 组件读 `node_modules/@fibrae/semi-ai-solid/docs/llms.txt`；图标名只用 `node_modules/@fibrae/semi-icons-solid/docs/icon-names.md` 里列出的。
+```
+
+</Framework>
+
+<Framework only="svelte">
+
+```md
+## UI 组件
+
+本项目使用 Semi Design Next（`@fibrae/semi-ui-svelte`），它不兼容 Semi Design（`@douyinfe/semi-ui`），不要按 Semi Design 的记忆写属性。
+写组件代码前，先读 `node_modules/@fibrae/semi-ui-svelte/docs/llms.txt` 的规则，再读用到的每个组件的页面。
+AI 组件读 `node_modules/@fibrae/semi-ai-svelte/docs/llms.txt`；图标名只用 `node_modules/@fibrae/semi-icons-svelte/docs/icon-names.md` 里列出的。
+```
+
+</Framework>
+
+部分工具的文件搜索和索引会跳过 `node_modules`，所以上面写的是完整路径，agent 可以直接打开。工具读不了本地文件时，把路径换成文档站对应框架的 `llms.txt` 地址。
+
+## 类型声明里的说明
+
+组件属性在 `.d.ts` 里带英文 JSDoc 说明，内容来自文档的 API 表。编辑器悬停能看到，agent 读类型声明时也能看到，不用打开文档也知道属性的用途。
+
+<Framework only="vue">
+
+Vue 组件的事件、插槽与方法说明只在 `docs/` 的表格里，类型声明里没有。
+
+</Framework>
+
+## 已知限制
+
+- agent 文档只有英文版，从 en-US 文档页生成。
+- 文档站只提供最新版本；项目锁定了旧版本时，以 npm 包里的 `docs/` 为准。
