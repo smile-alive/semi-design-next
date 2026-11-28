@@ -5,6 +5,8 @@
         "../browser.setup.ts",
         "solid.setup.ts",
         "hydration-context.ts",
+        "hydration.solid.ts",
+        "hydration.client.solid.tsx",
         "*.hydration.browser.test.tsx",
         "../utils/browser.ts",
         "../../packages/semi-*-solid/**/__tests__/**/*.browser.test.ts",

@@ -38,6 +38,7 @@
         "vue.setup.ts",
         "vue.jsdom.setup.ts",
         "../utils/vue.ts",
+        "../utils/vue.ssr.ts",
         "../../packages/semi-ui-vue/**/__tests__/**/*.ts",
         "../../packages/semi-ui-vue/**/__tests__/**/*.tsx",
         "../../packages/semi-ui-vue/**/__tests__/**/*.vue",

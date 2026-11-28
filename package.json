@@ -26,6 +26,7 @@
         "format:check": "vp fmt --check",
         "changeset:version": "changeset version && vp fmt",
         "typecheck": "node scripts/typecheck.ts && pnpm --filter semi-website check",
+        "typecheck:editor": "node scripts/tsserver-check.ts",
         "test": "vp test run --project '!*-browser' --silent=true",
         "test:packed": "node vitest/packed/run.ts",
         "size": "node scripts/size.ts",

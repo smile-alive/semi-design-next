@@ -35,6 +35,9 @@
     "include": [
         "solid.setup.ts",
         "hydration.server.solid.tsx",
+        "ssr.solid.ts",
+        "mismatch.solid.tsx",
+        "../utils/solid.ts",
         "../../packages/semi-*-solid/**/__tests__/**/*.ts",
         "../../packages/semi-*-solid/**/__tests__/**/*.tsx",
         "../../packages/semi-ai-solid/src/utils/semi-global.ts",
