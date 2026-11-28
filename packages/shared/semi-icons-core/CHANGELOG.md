@@ -1,5 +1,11 @@
 # @fibrae/semi-icons-core
 
+## 0.13.0
+
+### Minor Changes
+
+- 697f130: 新增图标 `IconPin`、`IconPinStroked`、`IconPinOff`、`IconPinOffStroked`、`IconHardDrive`、`IconHardDriveStroked`。
+
 ## 0.12.0
 
 No changes in this release.

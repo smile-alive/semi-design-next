@@ -1,5 +1,11 @@
 # @fibrae/semi-nuxt
 
+## 0.13.0
+
+### Patch Changes
+
+- @fibrae/semi-vite-plugin@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes
