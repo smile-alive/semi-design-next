@@ -325,8 +325,19 @@ async function install(host: Host, hostDir: string, hostName: string, variant: V
     const dependencies = Object.fromEntries(Object.entries(deps).map(([dep, version]) => [dep, tarballs[dep] ?? version]));
     write(path.join(app.dir, 'package.json'), JSON.stringify({ name: `semi-host-${hostName}`, private: true, type: 'module', dependencies }, null, 4));
     const allowBuilds = { esbuild: true, '@parcel/watcher': false, ...host.allowBuilds };
-    // The tarballs depend on each other by version; point those ranges at the local tarballs too. JSON is valid YAML
-    write(path.join(app.dir, 'pnpm-workspace.yaml'), JSON.stringify({ overrides: tarballs, allowBuilds }, null, 4));
+    // Block style, not JSON: pnpm appends minimumReleaseAgeExclude to this file when a dependency is too fresh, and it
+    // cannot edit a flow collection in place
+    write(
+        path.join(app.dir, 'pnpm-workspace.yaml'),
+        [
+            // The tarballs depend on each other by version; point those ranges at the local tarballs too
+            'overrides:',
+            ...Object.entries(tarballs).map(([dep, spec]) => `  '${dep}': '${spec}'`),
+            'allowBuilds:',
+            ...Object.entries(allowBuilds).map(([dep, allowed]) => `  '${dep}': ${allowed}`),
+            '',
+        ].join('\n')
+    );
     try {
         await exec(['pnpm', 'install', '--prefer-offline'], app.dir, app.env, log);
     } catch (error) {
