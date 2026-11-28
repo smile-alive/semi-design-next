@@ -1,3 +1,4 @@
+import { parse } from 'vue/compiler-sfc';
 import type { Rule } from 'eslint';
 
 type Range = [number, number];
@@ -22,47 +23,20 @@ interface TagToken {
     element: TemplateElement;
 }
 
-type Child = { kind: 1 | 3 | 5; id: number } | { kind: 2; text: string };
-
 const builtins = new Set(['template', 'slot', 'component', 'transition', 'transitiongroup', 'keepalive', 'teleport', 'suspense']);
 // The formatter checks below mirror oxfmt's Vue template printer at this repo's printWidth, so the rule never reports a layout that `vp fmt` joins back.
 // Known limit: after upgrading oxfmt or changing printWidth, if the rule reports again once lint-staged has run eslint --fix and vp fmt, update these checks for that case and add a test.
 // Elements whose content oxfmt always breaks (Prettier's forceBreakContent and forceBreakChildren, table-cell excluded)
 const brokenByFormatter = new Set(['body', 'script', 'style', 'html', 'head', 'ul', 'ol', 'select', 'table', 'caption', 'colgroup', 'thead', 'tbody', 'tfoot', 'tr']);
 
-// Mirrors condenseWhitespace in @vue/compiler-core (whitespace: 'condense'); kinds are its node types: 1 element, 2 text, 3 comment, 5 interpolation
-function condense(children: Child[]) {
-    const nodes: (Child | null)[] = [...children];
-    for (const [i, node] of nodes.entries()) {
-        if (node?.kind !== 2) continue;
-        if (/^[ \n\t\f\r]*$/.test(node.text)) {
-            const prev = nodes[i - 1]?.kind;
-            const next = nodes[i + 1]?.kind;
-            const atEdge = prev == null || next == null;
-            const nextToComment = (prev === 3 && (next === 3 || next === 1)) || (prev === 1 && next === 3);
-            const elementsOnNewLine = prev === 1 && next === 1 && /[\n\r]/.test(node.text);
-            if (atEdge || nextToComment || elementsOnNewLine) {
-                nodes[i] = null;
-            } else {
-                nodes[i] = { kind: 2, text: ' ' };
-            }
-        } else {
-            nodes[i] = { kind: 2, text: node.text.replace(/[ \n\t\f\r]+/g, ' ') };
-        }
-    }
-    return nodes.filter((node) => node != null).map((node) => (node.kind === 2 ? `text:${node.text}` : `${node.kind}:${node.id}`));
-}
-
-// Production builds drop comments while parsing, so the texts around a comment merge into one node
-function withoutComments(children: Child[]) {
-    const merged: Child[] = [];
-    for (const child of children) {
-        const last = merged.at(-1);
-        if (child.kind === 3) continue;
-        if (child.kind === 2 && last?.kind === 2) merged[merged.length - 1] = { kind: 2, text: last.text + child.text };
-        else merged.push(child);
-    }
-    return merged;
+// How Vue renders a template fragment: its own parser with the condensing whitespace mode, with comments kept (development)
+// and dropped (production builds, where the texts around a comment merge into one node). Text nodes are compared by their
+// decoded, condensed content; other nodes by their source, since a gap never falls inside one
+function rendered(fragment: string, comments: boolean) {
+    const { descriptor } = parse(`<template>${fragment}</template>`, { templateParseOptions: { whitespace: 'condense', comments } });
+    const ast = descriptor.template?.ast;
+    if (!ast) throw new Error('builtin-own-line: the template fragment did not parse');
+    return ast.children.map((node) => ('content' in node && typeof node.content === 'string' ? `text:${node.content}` : `${node.type}:${node.loc.source}`)).join('\0');
 }
 
 export const builtinOwnLine: Rule.RuleModule = {
@@ -102,30 +76,12 @@ export const builtinOwnLine: Rule.RuleModule = {
                 const comments = root.comments.filter(({ range }) => range[0] >= start && range[1] <= end && !inChild(range));
                 return [...inner, ...comments].toSorted((a, b) => a.range[0] - b.range[0]);
             };
-            const childrenOf = (parent: TemplateElement, insertAt: number) => {
-                const [start, end] = contentOf(parent);
-                const children: Child[] = [];
-                const pushText = (from: number, to: number) => {
-                    if (from < insertAt && insertAt < to) throw new Error(`builtin-own-line: gap ${insertAt} lies inside a text node`);
-                    // Vue decodes character references before condensing, so `&#32;` is whitespace there; VText.value is already decoded
-                    const texts = parent.children.filter(({ type, range }) => type === 'VText' && from <= range[0] && range[1] <= to);
-                    const text = texts.map((node) => (node as TemplateNode & { value: string }).value).join('');
-                    const inserted = insertAt === from ? `\n${text}` : insertAt === to ? `${text}\n` : text;
-                    if (inserted) children.push({ kind: 2, text: inserted });
-                };
-                let cursor = start;
-                for (const node of nodesOf(parent)) {
-                    pushText(cursor, node.range[0]);
-                    children.push({ kind: node.type === 'VElement' ? 1 : node.type === 'VExpressionContainer' ? 5 : 3, id: node.range[0] });
-                    cursor = node.range[1];
-                }
-                pushText(cursor, end);
-                return children;
-            };
+            // A line break at `offset` is neutral when Vue renders the parent's content the same with and without it
             const neutral = (parent: TemplateElement, offset: number) => {
-                const before = childrenOf(parent, -1);
-                const after = childrenOf(parent, offset);
-                return condense(before).join('\0') === condense(after).join('\0') && condense(withoutComments(before)).join('\0') === condense(withoutComments(after)).join('\0');
+                const [start, end] = contentOf(parent);
+                const before = source.slice(start, end);
+                const after = `${source.slice(start, offset)}\n${source.slice(offset, end)}`;
+                return [true, false].every((comments) => rendered(before, comments) === rendered(after, comments));
             };
             const pickGap = (parent: TemplateElement, near: number, far: number) => {
                 const [low, high] = near < far ? [near, far] : [far, near];

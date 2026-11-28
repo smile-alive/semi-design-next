@@ -76,7 +76,7 @@ export function browserBase(browser: 'chromium' | 'firefox' | 'webkit' = 'chromi
 
 // A file belongs to a framework's tests by name: its package's __tests__, or a __tests__ file named <id>.* or *.<id>.*
 function filesOfKind(id: string, kind: string) {
-    return [`packages/semi-*-${id}/**/__tests__/**/*.${kind}.{ts,tsx}`, `packages/**/__tests__/**/{${id},*.${id}}.*${kind}.{ts,tsx}`];
+    return [`packages/semi-*-${id}/**/__tests__/**/*.${kind}.{ts,tsx}`, `{packages,lint}/**/__tests__/**/{${id},*.${id}}.*${kind}.{ts,tsx}`];
 }
 
 export function testFiles(id: string, kind: 'unit' | 'browser') {
