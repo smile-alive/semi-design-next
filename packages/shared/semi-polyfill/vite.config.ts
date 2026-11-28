@@ -6,7 +6,6 @@ export default defineConfig({
         // keep one module per shim so a single-shim entry does not load the other
         unbundle: true,
         platform: 'browser',
-        outDir: 'dist',
         dts: false,
     },
 });

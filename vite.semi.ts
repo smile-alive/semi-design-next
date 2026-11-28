@@ -1,14 +1,13 @@
 // Shared Vite setup for consuming the Semi packages from source: used by the root Vitest config and the docs site
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type * as sass from 'sass';
 import { build, type Alias, type Plugin, type Rolldown } from 'vite-plus';
 import { compileSemiScss, semiImporters, type SemiScssOptions } from './packages/plugins/semi-scss-compile/src/core/index.ts';
 // Relative source paths: configs must load on a fresh checkout without building
 import { compileSemiAiCss, compileSemiCss, compileTailwindTheme } from './packages/plugins/semi-scss-compile/src/index.ts';
 
-export const rootDir = fileURLToPath(new URL('.', import.meta.url));
+export const rootDir = import.meta.dirname;
 function resolve(p: string) {
     return path.resolve(rootDir, p);
 }
@@ -84,13 +83,13 @@ function buildJsonWorker() {
 
 export const semiInlineJsonWorker: Plugin = {
     name: 'semi:inline-json-worker',
-    async transform(code, id) {
-        if (!id.endsWith('json-worker-manager.ts')) {
-            return null;
-        }
-        const worker = JSON.stringify(await buildJsonWorker());
-        // Either quote (the TS transform may normalize it); a function replacement avoids `$` expansion in the worker
-        return code.replace(/(['"])%WORKER_RAW%\1/, () => worker);
+    transform: {
+        filter: { id: /json-worker-manager\.ts$/ },
+        async handler(code) {
+            const worker = JSON.stringify(await buildJsonWorker());
+            // Either quote (the TS transform may normalize it); a function replacement avoids `$` expansion in the worker
+            return code.replace(/(['"])%WORKER_RAW%\1/, () => worker);
+        },
     },
 };
 
@@ -128,18 +127,20 @@ export const semiVueInputOptions = { tsconfig: false, transform: { jsx: { runtim
 // Style imports in the sources name SCSS; the published files import the compiled CSS next to them
 export const semiScssToCss: Plugin = {
     name: 'semi:scss-to-css',
-    resolveId(source) {
-        return source.endsWith('.scss') ? { id: source.replace(/\.scss$/, '.css'), external: true } : null;
+    resolveId: {
+        filter: { id: /\.scss$/ },
+        handler: (source) => ({ id: source.replace(/\.scss$/, '.css'), external: true }),
     },
+    // Another package's stylesheet is externalised before resolveId runs
+    outputOptions: (options) => ({ ...options, paths: (id) => id.replace(/\.scss$/, '.css') }),
     renderChunk(code, chunk) {
         // TypeScript cannot resolve a stylesheet side-effect import in a declaration file
-        if (/\.d\.[cm]?ts$/.test(chunk.fileName)) {
-            return code.replace(/^import ['"][^'"]+\.s?css['"];\n?/gm, '');
-        }
-        // Another package's stylesheet is externalised before resolveId runs
-        return code.replace(/^(import ['"][^'"]+)\.scss(['"];)$/gm, '$1.css$2');
+        return /\.d\.[cm]?ts$/.test(chunk.fileName) ? code.replace(/^import ['"][^'"]+\.s?css['"];\n?/gm, '') : null;
     },
 };
+
+// One output module per source module. The browser platform folds NODE_ENV to the build mode; dev-only checks must follow the consumer's bundler
+export const semiBrowserPack = { unbundle: true, platform: 'browser', define: { 'process.env.NODE_ENV': 'process.env.NODE_ENV' } } as const;
 
 // For `vp pack` with `unbundle`: CSS ships next to its SCSS source; the Semi plugins swap the import back to .scss
 export function semiPackStyles(srcDir: string, { ignore = [], sourceOnly = [], bundles = {} }: SemiPackStylesOptions = {}): Plugin {

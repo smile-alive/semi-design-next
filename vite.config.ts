@@ -1,11 +1,11 @@
 import path from 'node:path';
 import { defineConfig } from 'vite-plus';
 import { lintConfig } from './lint';
-import { rootDir, semiSourceAliases } from './vite.semi';
+import { semiSourceAliases } from './vite.semi';
 import { coverageFiles, testProjects } from './vitest';
 
 function resolve(p: string) {
-    return path.resolve(rootDir, p);
+    return path.resolve(import.meta.dirname, p);
 }
 
 export default defineConfig({

@@ -1,21 +1,18 @@
 import type { Linter } from 'eslint';
 import vue from 'eslint-plugin-vue';
 import accessibility from 'eslint-plugin-vuejs-accessibility';
+import { defineConfig } from 'eslint/config';
 import { templateTernary } from '../template-ternary.ts';
 import { builtinOwnLine } from './builtin-own-line.ts';
 import { vueExemptions } from './exemptions.ts';
 
 // SFC templates, which oxlint cannot parse (D-2); `overlappingRules` turns off what oxlint checks in the script
-export function vueEslint(overlappingRules: Linter.Config[]): Linter.Config[] {
-    return [
-        ...vue.configs['flat/essential'].map((config) => ({ ...config, files: ['**/*.vue'] })),
-        ...accessibility.configs['flat/recommended'],
-        ...overlappingRules.map((config) => ({
-            ...config,
-            files: config.files ? config.files.map((pattern) => ['**/*.vue', ...[pattern].flat()]) : ['**/*.vue'],
-        })),
+export function vueEslint(overlappingRules: Linter.Config[]) {
+    return defineConfig(
         {
             files: ['**/*.vue'],
+            // `extends` intersects each extension's files with the base files
+            extends: [vue.configs['flat/essential'], accessibility.configs['flat/recommended'], overlappingRules],
             languageOptions: { parserOptions: { parser: '@typescript-eslint/parser' } },
             plugins: { semi: { rules: { 'builtin-own-line': builtinOwnLine, 'template-ternary': templateTernary } } },
             rules: {
@@ -58,9 +55,9 @@ export function vueEslint(overlappingRules: Linter.Config[]): Linter.Config[] {
                 ],
             },
         },
-        ...vueExemptions.map(({ files, templateOff = [] }) => ({
+        vueExemptions.map(({ files, templateOff = [] }) => ({
             files: files.map((file) => ['**/*.vue', file]),
             rules: Object.fromEntries(templateOff.map((rule) => [rule, 'off' as const])),
-        })),
-    ];
+        }))
+    );
 }

@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import mdx from '@astrojs/mdx';
@@ -85,11 +85,11 @@ export default defineConfig({
             alias: [
                 {
                     find: '#/',
-                    replacement: `${fileURLToPath(new URL('./src/', import.meta.url))}`,
+                    replacement: path.join(import.meta.dirname, 'src/'),
                 },
                 {
                     find: '#packages/',
-                    replacement: `${fileURLToPath(new URL('../packages/', import.meta.url))}`,
+                    replacement: path.join(import.meta.dirname, '../packages/'),
                 },
                 ...semiSourceAliases,
             ],

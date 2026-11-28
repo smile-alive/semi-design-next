@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import type { TestProjectInlineConfiguration } from 'vite-plus';
+import path from 'node:path';
+import { configDefaults, type TestProjectInlineConfiguration } from 'vite-plus';
 import { defineBrowserCommand, playwright } from 'vite-plus/test/browser-playwright';
 import { semiCssLayer, semiScssOptions } from '../vite.semi.ts';
 
@@ -31,7 +31,7 @@ export const jsdomBase = {
     env: { TZ: 'Asia/Shanghai' },
     environment: 'jsdom',
     environmentOptions: { jsdom: { url: 'http://localhost/' } },
-    exclude: ['**/node_modules/**', '**/*.browser.test.*', '**/*.ssr.test.*'],
+    exclude: [...configDefaults.exclude, '**/*.browser.test.*', '**/*.ssr.test.*'],
     sequence: { groupOrder: 0 },
 };
 
@@ -39,7 +39,7 @@ export const jsdomBase = {
 export const nodeBase = {
     env: { TZ: 'Asia/Shanghai' },
     environment: 'node',
-    exclude: ['**/node_modules/**'],
+    exclude: [...configDefaults.exclude],
     sequence: { groupOrder: 0 },
 };
 
@@ -50,7 +50,7 @@ const launchOptions = {
     // profile folder" (https://github.com/microsoft/playwright/issues/42768); a private home avoids it.
     // Delete once Playwright ships Firefox 158, which has the upstream fix
     firefox: () => {
-        const home = join(import.meta.dirname, '../tmp/vitest-firefox-home');
+        const home = path.join(import.meta.dirname, '../tmp/vitest-firefox-home');
         mkdirSync(home, { recursive: true });
         return { env: { ...process.env, CFFIXED_USER_HOME: home } };
     },
@@ -102,7 +102,7 @@ export function compatBrowserProjects(id: string, browserProject: () => TestProj
                 name: `${id}-${browser}-browser`,
                 include: [`packages/semi-*-${id}/src/components/${compatComponents}/__tests__/**/*.browser.test.{ts,tsx}`],
                 // gc() exists only under Chromium's --expose-gc
-                exclude: ['**/node_modules/**', '**/*-gc.browser.test.*', '**/*.hydration.browser.test.*'],
+                exclude: [...configDefaults.exclude, '**/*-gc.browser.test.*', '**/*.hydration.browser.test.*'],
             },
         };
     });
