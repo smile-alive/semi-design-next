@@ -135,7 +135,12 @@ async function checkPage(browser: Browser, url: string): Promise<PageResult> {
     // After axe: Tab opens popups and mutates the DOM axe scans.
     const focusRings: Entries<string[]> = [];
     for (const { id, empty } of demos) {
-        const rings = empty ? [] : await findUserAgentFocusRings(page, id).catch(() => []);
+        const rings = empty
+            ? []
+            : await findUserAgentFocusRings(page, id).catch((err: Error) => {
+                  errors.push(`focus rings ${id}: ${err.message.split('\n')[0]}`);
+                  return [];
+              });
         if (rings.length) {
             focusRings.push([`${url}#${id}`, rings]);
         }

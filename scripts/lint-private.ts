@@ -70,7 +70,7 @@ const checkAiSubpaths = () =>
             });
     });
 
-const entryImport = /from\s+['"]([^'"]*\/(?:base|utils|hooks|composables|primitives|internal)\/index(?:\.js)?|@fibrae\/semi-[a-z-]+\/(?:base|utils|internal))['"]/g;
+const entryImport = /from\s+['"]([^'"]*\/(?:base|utils|hooks|composables|primitives|internal|locale)\/index(?:\.js)?|@fibrae\/semi-[a-z-]+\/(?:base|utils|internal|locale))['"]/g;
 
 const checkInfraEntryImports = () =>
     gitFiles('packages/**/src/base/*', 'packages/**/src/utils/*', 'packages/**/src/hooks/*', 'packages/**/src/composables/*', 'packages/**/src/primitives/*', 'packages/**/src/internal/*', 'packages/**/src/locale/*')

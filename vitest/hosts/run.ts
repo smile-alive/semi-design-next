@@ -77,7 +77,11 @@ async function main() {
             keep: { type: 'boolean', default: false },
         },
     });
-    const targets = selectHosts(selected);
+    // Load and validate every selected host before pack and install, so a broken host.ts fails in seconds
+    const targets = [];
+    for (const target of selectHosts(selected)) {
+        targets.push(await loadHost(target));
+    }
     const packages = publishablePackages();
 
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'semi-hosts-'));
@@ -167,7 +171,7 @@ function pack(packages: ReturnType<typeof publishablePackages>, workDir: string)
     return specs;
 }
 
-async function runHost(run: Run, { file, framework, name }: Target) {
+async function loadHost({ file, framework, name }: Target) {
     const host = (await import(pathToFileURL(path.join(rootDir, file)).href)).default as Host;
     const variantNames = host.variants.map((variant) => variant.name);
     assert.ok(variantNames.length > 0 && new Set(variantNames).size === variantNames.length, `${file}: variant names must be present and unique`);
@@ -179,6 +183,10 @@ async function runHost(run: Run, { file, framework, name }: Target) {
         [],
         `${file}: variants/ folders without a variant of that name`
     );
+    return { framework, name, host, hostDir, variantNames };
+}
+
+async function runHost(run: Run, { framework, name, host, hostDir, variantNames }: Awaited<ReturnType<typeof loadHost>>) {
     const variants = run.full ? host.variants : host.variants.slice(0, 1);
     console.log(`\n${name} (${framework}): ${variants.map((variant) => variant.name).join(', ')}`);
     for (const variant of variants) {

@@ -5,7 +5,7 @@ import type { ComponentOrder } from './component-order.ts';
 // drop an exemption once the file no longer errors.
 export interface Exemption {
     files: string[];
-    off: string[];
+    off?: string[];
 }
 
 export interface FrameworkLint {

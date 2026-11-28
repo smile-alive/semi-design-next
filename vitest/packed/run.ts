@@ -530,20 +530,14 @@ execFileSync(process.execPath, [path.join(appDir, 'node_modules/typescript/bin/t
 const { build, createServer }: typeof Vite = await import(path.join(appDir, 'node_modules/vite/dist/node/index.js'));
 const { default: semiTheming }: typeof SemiVite = await import(path.join(appDir, 'node_modules/@fibrae/semi-vite-plugin/dist/index.mjs'));
 
-async function bundle(entry: string, options: SemiVite.SemiVitePluginOptions | null) {
+async function buildOutput(config: Vite.InlineConfig) {
     // build() returns a watcher only with build.watch set, which this never does
-    const result = (await build({
-        root: appDir,
-        logLevel: 'error',
-        plugins: options ? [semiTheming(options)] : [],
-        build: {
-            write: false,
-            cssCodeSplit: false,
-            lib: { entry, formats: ['es'] },
-            rolldownOptions: { external: [/^react($|\/)/, /^react-dom($|\/)/, /^vue($|\/)/] },
-        },
-    })) as Vite.Rolldown.RolldownOutput | Vite.Rolldown.RolldownOutput[];
-    const { output } = Array.isArray(result) ? result[0] : result;
+    const result = (await build({ root: appDir, logLevel: 'error', ...config, build: { write: false, ...config.build } })) as Vite.Rolldown.RolldownOutput | Vite.Rolldown.RolldownOutput[];
+    return (Array.isArray(result) ? result[0] : result).output;
+}
+
+async function libBundle(entry: string, plugins: Vite.PluginOption[], external: RegExp[]) {
+    const output = await buildOutput({ plugins, build: { cssCodeSplit: false, lib: { entry, formats: ['es'] }, rolldownOptions: { external } } });
     return {
         css: output
             .filter((file): file is Vite.Rolldown.OutputAsset => file.fileName.endsWith('.css'))
@@ -556,17 +550,11 @@ async function bundle(entry: string, options: SemiVite.SemiVitePluginOptions | n
     };
 }
 
+const bundle = (entry: string, options: SemiVite.SemiVitePluginOptions | null) => libBundle(entry, options ? [semiTheming(options)] : [], [/^react($|\/)/, /^react-dom($|\/)/, /^vue($|\/)/]);
+
 // An app build with Vite's default CSS code splitting, reporting the CSS loaded with the entry and with the lazy chunks
 async function splitBundle(entry: string) {
-    const result = (await build({
-        root: appDir,
-        logLevel: 'error',
-        build: {
-            write: false,
-            rolldownOptions: { input: path.join(appDir, entry), external: [/^react($|\/)/, /^react-dom($|\/)/, /^vue($|\/)/] },
-        },
-    })) as Vite.Rolldown.RolldownOutput | Vite.Rolldown.RolldownOutput[];
-    const { output } = Array.isArray(result) ? result[0] : result;
+    const output = await buildOutput({ build: { rolldownOptions: { input: path.join(appDir, entry), external: [/^react($|\/)/, /^react-dom($|\/)/, /^vue($|\/)/] } } });
     const chunks = output.filter((file): file is Vite.Rolldown.OutputChunk => file.type === 'chunk');
     const cssOf = (selected: Vite.Rolldown.OutputChunk[]) =>
         selected
@@ -762,26 +750,7 @@ for (const ui of ['', 'vue-']) {
 }
 {
     const { default: solid }: { default: () => Vite.Plugin } = await import(path.join(appDir, 'node_modules/unplugin-solid/dist/vite.mjs'));
-    const result = (await build({
-        root: appDir,
-        logLevel: 'error',
-        plugins: [solid()],
-        build: {
-            write: false,
-            cssCodeSplit: false,
-            lib: { entry: 'src/solid-app.tsx', formats: ['es'] },
-            rolldownOptions: { external: [/^solid-js($|\/)/] },
-        },
-    })) as Vite.Rolldown.RolldownOutput | Vite.Rolldown.RolldownOutput[];
-    const { output } = Array.isArray(result) ? result[0] : result;
-    const css = output
-        .filter((file): file is Vite.Rolldown.OutputAsset => file.fileName.endsWith('.css'))
-        .map((file) => file.source)
-        .join('\n');
-    const js = output
-        .filter((file) => file.type === 'chunk')
-        .map((file) => file.code)
-        .join('\n');
+    const { css, js } = await libBundle('src/solid-app.tsx', [solid()], [/^solid-js($|\/)/]);
     assert.match(css, /\.semi-button\b/, 'the Solid styles.css entry brings the component CSS');
     assert.match(css, /--semi-color-primary/, 'the Solid styles.css entry brings the tokens');
     assert.match(css, /\.semi-aiChatInput\b/, 'the semi-ai-solid styles.css entry is importable');
@@ -797,18 +766,14 @@ for (const ui of ['', 'vue-']) {
     async function compileTree(extension: '.js' | '.jsx') {
         // `_virtual/` holds the bundler's own helpers, which only the pass that needs them emits
         const input = Object.fromEntries(names.flatMap((name) => fs.globSync(`**/*${extension}`, { cwd: path.join(scope, name, 'dist'), exclude: ['_virtual/**'] }).map((file) => [`${name}/${file.slice(0, -extension.length)}`, path.join(scope, name, 'dist', file)])));
-        const result = (await build({
-            root: appDir,
-            logLevel: 'error',
+        const output = await buildOutput({
             plugins: extension === '.jsx' ? [solid({ ssr: true })] : [],
             build: {
                 ssr: true,
-                write: false,
                 // Only the package's own modules are compiled; dependencies, stylesheets included, stay imports
                 rolldownOptions: { input, external: (id) => !/^[./\0]/.test(id) && !path.isAbsolute(id) },
             },
-        })) as Vite.Rolldown.RolldownOutput | Vite.Rolldown.RolldownOutput[];
-        const { output } = Array.isArray(result) ? result[0] : result;
+        });
         const chunks = output.filter((file): file is Vite.Rolldown.OutputChunk => file.type === 'chunk');
         return {
             exports: Object.fromEntries(chunks.filter((chunk) => chunk.isEntry).map((chunk) => [chunk.name, chunk.exports.toSorted()])),
@@ -870,30 +835,7 @@ for (const ui of ['', 'vue-']) {
     execFileSync(process.execPath, [path.join(appDir, 'node_modules/svelte-check/bin/svelte-check'), '--workspace', appDir, '--tsconfig', path.join(appDir, 'tsconfig.svelte.json'), '--fail-on-warnings'], { cwd: appDir, stdio: 'inherit' });
 
     const { svelte }: { svelte: () => Vite.Plugin[] } = await import(path.join(appDir, 'node_modules/@sveltejs/vite-plugin-svelte/src/index.js'));
-    async function bundleSvelte(entry: string, options: SemiVite.SemiVitePluginOptions | null) {
-        const result = (await build({
-            root: appDir,
-            logLevel: 'error',
-            plugins: [svelte(), options ? semiTheming(options) : []],
-            build: {
-                write: false,
-                cssCodeSplit: false,
-                lib: { entry, formats: ['es'] },
-                rolldownOptions: { external: [/^svelte($|\/)/] },
-            },
-        })) as Vite.Rolldown.RolldownOutput | Vite.Rolldown.RolldownOutput[];
-        const { output } = Array.isArray(result) ? result[0] : result;
-        return {
-            css: output
-                .filter((file): file is Vite.Rolldown.OutputAsset => file.fileName.endsWith('.css'))
-                .map((file) => file.source)
-                .join('\n'),
-            js: output
-                .filter((file) => file.type === 'chunk')
-                .map((file) => file.code)
-                .join('\n'),
-        };
-    }
+    const bundleSvelte = (entry: string, options: SemiVite.SemiVitePluginOptions | null) => libBundle(entry, [svelte(), options ? semiTheming(options) : []], [/^svelte($|\/)/]);
     const plain = await bundleSvelte('src/svelte-entry.js', null);
     assert.match(plain.css, /--semi-color-primary\s*:/, 'the Svelte token entry brings the tokens without any plugin');
     for (const block of ['button', 'switch', 'icon']) {

@@ -79,8 +79,8 @@ function filesOfKind(id: string, kind: string) {
     return [`packages/semi-*-${id}/**/__tests__/**/*.${kind}.{ts,tsx}`, `packages/**/__tests__/**/{${id},*.${id}}.*${kind}.{ts,tsx}`];
 }
 
-export function testFiles(id: string, browser: boolean) {
-    return filesOfKind(id, browser ? 'browser.test' : 'test');
+export function testFiles(id: string, kind: 'unit' | 'browser') {
+    return filesOfKind(id, kind === 'browser' ? 'browser.test' : 'test');
 }
 
 export function ssrTestFiles(id: string) {
