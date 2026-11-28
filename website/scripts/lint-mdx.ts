@@ -5,9 +5,10 @@ import assert from 'node:assert/strict';
 import fs, { globSync } from 'node:fs';
 import path from 'node:path';
 import { parseFrontmatter, unified } from '@astrojs/markdown-remark';
+import { once } from 'es-toolkit';
 import { website } from '../../scripts/lib/paths.ts';
 import remarkDemo from '../plugins/remark-demo.ts';
-import { availableFrameworks, frameworks } from '../src/lib/frameworks.ts';
+import { availableFrameworks, demoGlob, frameworks } from '../src/lib/frameworks.ts';
 
 const contentDir = path.join(website, 'content');
 const delimiterRow = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
@@ -57,9 +58,11 @@ export function tableErrors(source: string) {
 }
 
 // The astro.config.ts plugins with GFM on and SmartyPants off; the rehype plugins cannot fail
-const processor = unified({ remarkPlugins: [remarkDemo], smartypants: false });
-assert(processor.createMdxRenderer !== undefined, 'the unified processor renders MDX');
-const renderer = await processor.createMdxRenderer({ syntaxHighlight: false }, { optimize: false });
+const getRenderer = once(async () => {
+    const processor = unified({ remarkPlugins: [remarkDemo], smartypants: false });
+    assert(processor.createMdxRenderer !== undefined, 'the unified processor renders MDX');
+    return processor.createMdxRenderer({ syntaxHighlight: false }, { optimize: false });
+});
 
 // YAML errors carry a one-based linePos; unclosed tags name a position only in the message; remark-demo none
 function describeError(error: { line?: number; column?: number; linePos?: [{ line: number; col: number }, ...unknown[]]; reason?: string; message: string }) {
@@ -74,10 +77,11 @@ export async function compileError(source: string, file: string) {
     try {
         // 'empty-with-spaces' keeps the content's line numbers, as Astro strips the frontmatter the same way
         const { frontmatter, content } = parseFrontmatter(source, { frontmatter: 'empty-with-spaces' });
+        const renderer = await getRenderer();
         await renderer.process(content, file, frontmatter);
         // framework-mdx builds index pages once more per other enabled framework, and remark-demo reads the `.<framework>.mdx` suffix
         if (path.basename(file).startsWith('index.')) {
-            const demos = globSync('demos/*.{react.tsx,vue,solid.tsx,svelte}', { cwd: path.dirname(file) });
+            const demos = globSync(demoGlob, { cwd: path.dirname(file) });
             const enabled = availableFrameworks(demos, frontmatter.frameworks, file);
             for (const framework of frameworks.filter((item) => item !== 'react' && enabled.includes(item))) {
                 await renderer.process(content, `${file}.${framework}.mdx`, frontmatter);
@@ -89,7 +93,7 @@ export async function compileError(source: string, file: string) {
     }
 }
 
-if (import.meta.main) {
+async function main() {
     let failures = 0;
     for (const name of globSync('**/*.mdx', { cwd: contentDir }).toSorted()) {
         const file = path.join(contentDir, name);
@@ -103,6 +107,8 @@ if (import.meta.main) {
     }
     if (failures) {
         console.error(`${failures} problem(s): table rows that do not fit the header, or mdx that does not compile.`);
-        process.exit(1);
+        process.exitCode = 1;
     }
 }
+
+if (import.meta.main) await main();

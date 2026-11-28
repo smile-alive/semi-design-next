@@ -1,8 +1,8 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 // Each loader is emitted as its own file next to this module (unbundled build), see vite.config.ts.
 function loaderPath(name: string) {
-    return fileURLToPath(new URL(`./loaders/${name}.mjs`, import.meta.url));
+    return path.join(import.meta.dirname, 'loaders', `${name}.mjs`);
 }
 
 export const SOURCE_SUFFIX_LOADER = loaderPath('semi-source-suffix-loader');

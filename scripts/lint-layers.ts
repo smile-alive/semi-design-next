@@ -6,8 +6,7 @@
 // A pair listed in `exceptions` is accepted.
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseSync } from 'vite/rolldown/utils';
-import { lineAt } from './lib/ast.ts';
+import { lineAt, moduleRequests } from './lib/ast.ts';
 import { gitFiles } from './lib/git-files.ts';
 
 type Exception = { from: string; to: string; reason: string };
@@ -44,56 +43,46 @@ function locate(file: string, pkg: string, specifier: string): [string, string] 
     return match ? [match[1], match[2]] : undefined;
 }
 
-// Static imports, re-exports and dynamic imports as [specifier, source offset]
-function moduleRequests(file: string, source: string) {
-    const { module, errors } = parseSync(file, source);
-    if (errors.length) {
-        console.error(`${file}: ${errors[0].message}`);
-        process.exit(1);
-    }
-    return [...module.staticImports.map((item) => item.moduleRequest), ...module.staticExports.flatMap((item) => item.entries.map((entry) => entry.moduleRequest)), ...module.dynamicImports.map((item) => item.moduleRequest)]
-        .filter((request) => request !== null)
-        .map((request): [string, number] => [source.slice(request.start, request.end).replace(/^['"`]|['"`]$/g, ''), request.start]);
-}
+// A parse error throws and stops the run: continuing would report exceptions used only by that file as stale
+function main() {
+    const used = new Set<Exception>();
 
-const used = new Set<Exception>();
-let failed = false;
+    for (const pkg of packages) {
+        const src = sourceDir(pkg);
+        const sourceFiles = gitFiles(src).filter((name) => /\.(ts|tsx)$/.test(name) && !name.includes('/__tests__/'));
 
-for (const pkg of packages) {
-    const src = sourceDir(pkg);
-    const sourceFiles = gitFiles(src).filter((name) => /\.(ts|tsx)$/.test(name) && !name.includes('/__tests__/'));
+        for (const file of sourceFiles) {
+            const relative = path.relative(src, file);
+            const [dir, name] = relative.split('/');
+            if (!infraDirs.has(dir) && dir !== 'components') continue;
 
-    for (const file of sourceFiles) {
-        const relative = path.relative(src, file);
-        const [dir, name] = relative.split('/');
-        if (!infraDirs.has(dir) && dir !== 'components') continue;
+            const from = dir === 'components' ? `${pkg}/components/${name}` : `${pkg}/${relative.replace(/\.tsx?$/, '')}`;
+            const source = fs.readFileSync(file, 'utf8');
 
-        const from = dir === 'components' ? `${pkg}/components/${name}` : `${pkg}/${relative.replace(/\.tsx?$/, '')}`;
-        const source = fs.readFileSync(file, 'utf8');
+            for (const [specifier, offset] of moduleRequests(file, source)) {
+                const target = locate(file, pkg, specifier);
+                if (!target) continue;
+                const [targetDir, targetName] = target[1].split('/');
+                if (targetDir !== 'components') continue;
 
-        for (const [specifier, offset] of moduleRequests(file, source)) {
-            const target = locate(file, pkg, specifier);
-            if (!target) continue;
-            const [targetDir, targetName] = target[1].split('/');
-            if (targetDir !== 'components') continue;
-
-            const to = `${target[0]}/components/${targetName}`;
-            if (from === to) continue;
-            const exception = exceptions.find((item) => item.from === from && item.to === to);
-            if (exception) {
-                used.add(exception);
-                continue;
+                const to = `${target[0]}/components/${targetName}`;
+                if (from === to) continue;
+                const exception = exceptions.find((item) => item.from === from && item.to === to);
+                if (exception) {
+                    used.add(exception);
+                    continue;
+                }
+                const where = `${file}:${lineAt(source, offset)}`;
+                console.error(dir === 'components' ? `${where}: ${from} imports ${to}; move the shared code to base/ or utils/, or list it in exceptions` : `${where}: ${dir}/ must not depend on components/ (${from} imports ${to}); move the code it uses down to base/ or utils/`);
+                process.exitCode = 1;
             }
-            const where = `${file}:${lineAt(source, offset)}`;
-            console.error(dir === 'components' ? `${where}: ${from} imports ${to}; move the shared code to base/ or utils/, or list it in exceptions` : `${where}: ${dir}/ must not depend on components/ (${from} imports ${to}); move the code it uses down to base/ or utils/`);
-            failed = true;
         }
     }
+
+    for (const exception of exceptions.filter((item) => !used.has(item))) {
+        console.error(`stale exception: ${exception.from} -> ${exception.to} is no longer imported; remove it from scripts/lint-layers.ts`);
+        process.exitCode = 1;
+    }
 }
 
-for (const exception of exceptions.filter((item) => !used.has(item))) {
-    console.error(`stale exception: ${exception.from} -> ${exception.to} is no longer imported; remove it from scripts/lint-layers.ts`);
-    failed = true;
-}
-
-if (failed) process.exit(1);
+if (import.meta.main) main();

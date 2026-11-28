@@ -1,3 +1,4 @@
+import { difference } from 'es-toolkit';
 import { frameworks } from '../../src/lib/frameworks.ts';
 
 type Baseline = Record<string, string[]>;
@@ -16,7 +17,6 @@ export function additionsOverReact(next: Baseline) {
     return Object.entries(next).flatMap(([key, rules]) => {
         const fallback = reactKey(key);
         if (!fallback) return [];
-        const reactRules = new Set(next[fallback]);
-        return rules.filter((rule) => !reactRules.has(rule)).map((rule) => ({ demo: key, rule }));
+        return difference(rules, next[fallback] ?? []).map((rule) => ({ demo: key, rule }));
     });
 }

@@ -5,15 +5,13 @@
 // Within fields and within methods: `#` private, protected, public, each with static first.
 // A data field initializer must not read `this`: fields initialize in declaration order, which would tie order to behaviour.
 import fs from 'node:fs';
-import { parseSync } from 'vite/rolldown/utils';
+import { parseSync, Visitor } from 'vite/rolldown/utils';
 import { children, isNode, lineAt, type Node } from './lib/ast.ts';
 import { gitFiles } from './lib/git-files.ts';
 
 const GROUP_NAMES = ['index signature', 'field', 'constructor', 'method'];
 const VISIBILITY_NAMES = ['#private', 'protected', 'public'];
 const FIELD = 1;
-
-const files = gitFiles('*.ts', '*.tsx', '*.js', '*.jsx', '*.mjs', ':!legacy').filter((file) => !file.endsWith('.d.ts') && !/(^|\/)(dist|node_modules)\//.test(file));
 
 const isFunctionNode = (node: Node) => node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression';
 
@@ -80,18 +78,21 @@ function checkFile(file: string) {
     if (!/\bclass\b/.test(source)) return [];
     const { program, errors } = parseSync(file, source);
     if (errors.length) return [`${file}: parse error ${errors[0].message}`];
-    const visit = (node: Node): string[] => {
-        const own = node.type === 'ClassBody' ? checkClassBody(node, file, source) : [];
-        return [...own, ...children(node).flatMap(visit)];
-    };
-    // oxc's Program type has no index signature, which the loosely typed Node walker relies on
-    return visit(program as unknown as Node);
+    const problems: string[] = [];
+    // oxc's ClassBody type has no index signature, which the loosely typed Node helpers rely on
+    new Visitor({ ClassBody: (node) => void problems.push(...checkClassBody(node as unknown as Node, file, source)) }).visit(program);
+    return problems;
 }
 
-const problems = files.flatMap(checkFile);
+function main() {
+    const files = gitFiles('*.ts', '*.tsx', '*.js', '*.jsx', '*.mjs', ':!legacy').filter((file) => !file.endsWith('.d.ts') && !/(^|\/)(dist|node_modules)\//.test(file));
+    const problems = files.flatMap(checkFile);
 
-if (problems.length) {
-    console.error(problems.join('\n'));
-    console.error('\nClass members go: fields, constructor, methods; inside each `#` private, protected, public, static first. ' + 'Read other members lazily, e.g. `debounce(() => this.#x(), 100)`.');
-    process.exit(1);
+    if (problems.length) {
+        console.error(problems.join('\n'));
+        console.error('\nClass members go: fields, constructor, methods; inside each `#` private, protected, public, static first. ' + 'Read other members lazily, e.g. `debounce(() => this.#x(), 100)`.');
+        process.exitCode = 1;
+    }
 }
+
+if (import.meta.main) main();

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseSync } from 'vite/rolldown/utils';
 import { root } from './paths.ts';
 
 type Ext = 'ts' | 'svelte';
@@ -8,11 +9,10 @@ type ModuleSource = (data: string) => string;
 
 // Read from the index build-icon.ts generates: kebab-case file names cannot be turned back into export names such as `IconAIBellLevel2`
 export function readDataModules(dataDir: string) {
-    const index = fs.readFileSync(path.resolve(dataDir, 'index.ts'), 'utf-8');
-    const modules = index
-        .matchAll(/^export \{ default as (\w+) \} from '\.\/([\w-]+)';$/gm)
-        .map(([, name, file]) => ({ name, file }))
-        .toArray();
+    const indexFile = path.resolve(dataDir, 'index.ts');
+    const { module, errors } = parseSync(indexFile, fs.readFileSync(indexFile, 'utf-8'));
+    if (errors.length) throw new Error(`${indexFile}: ${errors[0].message}`);
+    const modules = module.staticExports.flatMap((item) => item.entries).map((entry) => ({ name: entry.exportName.name!, file: entry.moduleRequest!.value.replace(/^\.\//, '') }));
     if (!modules.length) throw new Error(`no data modules listed in ${dataDir}/index.ts`);
     return modules;
 }
@@ -42,7 +42,7 @@ function writeModules(outDir: string, coreSrc: string, dataDir: string, ext: Ext
     fs.writeFileSync(path.resolve(outDir, 'index.ts'), modules.map(({ name, file }) => `export { default as ${name} } from './${file}${suffix}';\n`).join(''));
 }
 
-const formatDirs = (dirs: string[]) => execFileSync(path.resolve(root, 'node_modules/.bin/vp'), ['fmt', ...dirs], { cwd: root, stdio: 'inherit' });
+export const formatDirs = (dirs: string[]) => execFileSync(path.resolve(root, 'node_modules/.bin/vp'), ['fmt', ...dirs], { cwd: root, stdio: 'inherit' });
 
 export function buildIconComponents(srcDir: string, coreSrc: string, factory: string, ext: Ext = 'ts') {
     const source = ext === 'svelte' ? svelteSource(factory, 'Icon', 'SemiIconProps') : factorySource(factory, 'createIcon');

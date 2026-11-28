@@ -39,7 +39,7 @@ function cssOnce(selector: string, sheet: string): BuildCheck {
         name: 'css-once',
         run: async ({ appDir }) => {
             // The client build is minified and the sheet may not be
-            const rules = (css: string) => css.match(new RegExp(`${selector.replaceAll('.', '\\.')}\\s*\\{`, 'g'))?.length ?? 0;
+            const rules = (css: string) => css.match(new RegExp(`${RegExp.escape(selector)}\\s*\\{`, 'g'))?.length ?? 0;
             const expected = rules(fs.readFileSync(path.join(appDir, sheet), 'utf-8'));
             const clientDir = path.join(appDir, '.svelte-kit/output/client');
             const actual = rules(

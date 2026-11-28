@@ -14,7 +14,9 @@ export function progress(label: string, total: number) {
         const filled = Math.round((finished / total) * WIDTH);
         const elapsed = ((performance.now() - started) / 1000).toFixed(0);
         const line = `${label} [${'#'.repeat(filled)}${'-'.repeat(WIDTH - filled)}] ${finished}/${total} ${elapsed}s`;
-        stream.write(`\r${line.slice(0, stream.columns - 1)}\x1b[K`);
+        stream.cursorTo(0);
+        stream.write(line.slice(0, stream.columns - 1));
+        stream.clearLine(1);
     };
     if (active) draw();
     return {
@@ -27,7 +29,9 @@ export function progress(label: string, total: number) {
             };
         },
         done() {
-            if (active) stream.write('\r\x1b[K');
+            if (!active) return;
+            stream.cursorTo(0);
+            stream.clearLine(1);
         },
     };
 }

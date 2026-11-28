@@ -45,7 +45,7 @@ export function primaryButton(selector: string, prefixCls = 'semi'): PageCheck {
         name: 'primary-button',
         run: async ({ page }) => {
             const button = page.locator(selector).first();
-            assert.ok((await button.getAttribute('class', { timeout: TIMEOUT }))?.split(' ').includes(`${prefixCls}-button`), `${selector} lacks class ${prefixCls}-button`);
+            await expect(button).toContainClass(`${prefixCls}-button`, { timeout: TIMEOUT });
             await expect(button).toHaveCSS('background-color', SEMI_PRIMARY, { timeout: TIMEOUT });
         },
     };
@@ -80,7 +80,7 @@ export function tailwindCoexist(prefixCls = 'semi'): PageCheck {
         name: 'tailwind',
         run: async ({ page }) => {
             const button = page.locator('#tw-padding');
-            assert.ok((await button.getAttribute('class', { timeout: TIMEOUT }))?.split(' ').includes(`${prefixCls}-button`), `#tw-padding lacks class ${prefixCls}-button`);
+            await expect(button).toContainClass(`${prefixCls}-button`, { timeout: TIMEOUT });
             const background = await backgroundOf(page, '#tw-padding');
             assert.notEqual(alphaOf(background), 0, `Preflight reset the button background to ${background}`);
             await expect(button).toHaveCSS('background-color', SEMI_PRIMARY, { timeout: TIMEOUT });
@@ -111,7 +111,7 @@ export function styleOverride(prefixCls = 'semi'): PageCheck {
             await expect(control).toHaveCSS('background-color', SEMI_PRIMARY, { timeout: TIMEOUT });
             await expect(control).not.toHaveCSS('padding', '0px', { timeout: TIMEOUT });
             const button = page.locator('#sx-padding');
-            assert.ok((await button.getAttribute('class', { timeout: TIMEOUT }))?.split(' ').includes(`${prefixCls}-button`), `#sx-padding lacks class ${prefixCls}-button`);
+            await expect(button).toContainClass(`${prefixCls}-button`, { timeout: TIMEOUT });
             await expect(button).toHaveCSS('background-color', SEMI_PRIMARY, { timeout: TIMEOUT });
             await expect(button).toHaveCSS('padding', '0px', { timeout: TIMEOUT });
             await expect(page.locator(`#sx-card .${prefixCls}-card-body`)).toHaveCSS('padding', '0px', { timeout: TIMEOUT });

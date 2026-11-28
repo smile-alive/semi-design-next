@@ -7,9 +7,8 @@
 // `rtl` adds `dir="rtl"` plus the direction classes original Semi uses, so either build can be the baseline.
 // Not covered: popup placement, keyboard and hover states, popups not open at load.
 import { parseArgs } from 'node:util';
-import { sumBy } from 'es-toolkit';
+import { mapAsync, sumBy, union } from 'es-toolkit';
 import { chromium, type Browser } from 'playwright';
-import { mapConcurrent } from '../../scripts/lib/pool.ts';
 import { progress } from '../../scripts/lib/progress.ts';
 import { settle } from './lib/browser.ts';
 
@@ -19,41 +18,44 @@ type Diff = { group: string; structure: string } | { group: string; index: strin
 
 const CONCURRENCY = 4;
 
-const {
-    values: { mode },
-    positionals: [baselineUrl, candidateUrl, ...paths],
-} = parseArgs({ options: { mode: { type: 'string', default: 'both' } }, allowPositionals: true });
-if (!baselineUrl || !candidateUrl || !paths.length || !['ltr', 'rtl', 'both'].includes(mode)) {
-    throw new Error('usage: compare-layout.ts <baselineUrl> <candidateUrl> <path>... [--mode=ltr|rtl|both]');
+async function main() {
+    const {
+        values: { mode },
+        positionals: [baselineUrl, candidateUrl, ...paths],
+    } = parseArgs({ options: { mode: { type: 'string', default: 'both' } }, allowPositionals: true });
+    if (!baselineUrl || !candidateUrl || !paths.length || !['ltr', 'rtl', 'both'].includes(mode)) {
+        throw new Error('usage: compare-layout.ts <baselineUrl> <candidateUrl> <path>... [--mode=ltr|rtl|both]');
+    }
+    const directions = mode === 'both' ? ['ltr', 'rtl'] : [mode];
+
+    await using browser = await chromium.launch();
+    const jobs = paths.flatMap((path) => directions.map((direction) => ({ path, direction })));
+    const bar = progress('Comparing layouts', jobs.length);
+    const report = await mapAsync(
+        jobs,
+        bar.track(async ({ path, direction }: (typeof jobs)[number]) => {
+            const rtl = direction === 'rtl';
+            const [base, cand] = await Promise.all([load(browser, baselineUrl + path, rtl), load(browser, candidateUrl + path, rtl)]);
+            return { path, mode: direction, elements: sumBy(Object.values(base), (list) => list.length), diffs: compare(base, cand) };
+        }),
+        { concurrency: CONCURRENCY }
+    );
+    bar.done();
+
+    console.log(
+        JSON.stringify(
+            report.toSorted((x, y) => x.path.localeCompare(y.path) || x.mode.localeCompare(y.mode)),
+            null,
+            2
+        )
+    );
+    process.exitCode = report.some((entry) => entry.diffs.length) ? 1 : 0;
 }
-const directions = mode === 'both' ? ['ltr', 'rtl'] : [mode];
 
-const browser = await chromium.launch();
-const jobs = paths.flatMap((path) => directions.map((direction) => ({ path, direction })));
-const bar = progress('Comparing layouts', jobs.length);
-const report = await mapConcurrent(
-    jobs,
-    bar.track(async ({ path, direction }: (typeof jobs)[number]) => {
-        const rtl = direction === 'rtl';
-        const [base, cand] = await Promise.all([load(browser, baselineUrl + path, rtl), load(browser, candidateUrl + path, rtl)]);
-        return { path, mode: direction, elements: sumBy(Object.values(base), (list) => list.length), diffs: compare(base, cand) };
-    }),
-    CONCURRENCY
-);
-bar.done();
-await browser.close();
-
-console.log(
-    JSON.stringify(
-        report.toSorted((x, y) => x.path.localeCompare(y.path) || x.mode.localeCompare(y.mode)),
-        null,
-        2
-    )
-);
-process.exitCode = report.some((entry) => entry.diffs.length) ? 1 : 0;
+if (import.meta.main) await main();
 
 async function load(browser: Browser, url: string, rtl: boolean) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await using context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     if (rtl) {
         await context.addInitScript(applyRtl);
     }
@@ -66,17 +68,12 @@ async function load(browser: Browser, url: string, rtl: boolean) {
         content: '*, *::before, *::after { animation: none !important; transition: none !important; }',
     });
     await page.evaluate(() => document.fonts.ready);
-    const result = await page.evaluate(snapshot);
-    await context.close();
-    return result;
+    // await before the context is disposed
+    return await page.evaluate(snapshot);
 }
 
 function compare(base: Snapshot, cand: Snapshot) {
-    return new Set(Object.keys(base))
-        .union(new Set(Object.keys(cand)))
-        .values()
-        .flatMap((group) => compareGroup(group, base[group] || [], cand[group] || []))
-        .toArray();
+    return union(Object.keys(base), Object.keys(cand)).flatMap((group) => compareGroup(group, base[group] || [], cand[group] || []));
 }
 
 function compareGroup(group: string, a: Item[], b: Item[]): Diff[] {

@@ -1,6 +1,6 @@
 // Packages the Svelte package in the current directory into dist/ with svelte-package, then applies the Semi publish contract.
 // Usage: node ../../scripts/svelte-package.ts [--bundles ui|ai]   (run from a package root)
-// Output: svelte-package's own output, exit code 1 on a missing svelte-package, a missing declaration or an invalid --bundles
+// Output: svelte-package's own output, exit code 1 on a svelte-package missing from the package, a missing declaration or an invalid --bundles
 // On top of svelte-package: stylesheets are imported as `.css`, tests are not published, and the files `vp pack` emits
 // for the other frameworks are written by hand.
 //   --bundles  whole-package stylesheets of vite.semi.ts (`ui`: styles.css and tailwind.css, `ai`: styles.css)
@@ -8,15 +8,11 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { root } from './lib/paths.ts';
+import { runnerImport } from 'vite';
 
-const { values: options } = parseArgs({ options: { bundles: { type: 'string' } } });
 const cwd = process.cwd();
 const dist = path.join(cwd, 'dist');
-const bin = [path.join(cwd, 'node_modules/.bin/svelte-package'), path.join(root, 'node_modules/.bin/svelte-package')].find((file) => fs.existsSync(file));
-if (!bin) {
-    throw new Error('svelte-package is not installed in this package or at the repository root');
-}
+const bin = path.join(cwd, 'node_modules/.bin/svelte-package');
 
 const removeDir = (dir: string) => fs.rmSync(dir, { recursive: true, force: true });
 const globDist = (pattern: string) => fs.globSync(pattern, { cwd: dist });
@@ -47,30 +43,36 @@ function assertDeclarations() {
     }
 }
 
-async function writeBundles(name: string) {
-    // vite.semi.ts imports the Sass compiler from source with extensionless specifiers, which plain Node cannot load
-    const { createJiti } = await import('jiti');
-    const { semiAiBundles, semiUiBundles } = await createJiti(import.meta.url).import<typeof import('../vite.semi.ts')>('../vite.semi.ts');
-    const bundles = { ui: semiUiBundles, ai: semiAiBundles }[name];
-    if (!bundles) {
-        throw new Error(`--bundles takes ui or ai, got ${name}`);
-    }
+async function writeBundles(name: 'ui' | 'ai') {
+    // vite.semi.ts imports the Sass compiler from source with extensionless specifiers, which plain Node cannot load; Vite's runner transforms them
+    const { module } = await runnerImport<typeof import('../vite.semi.ts')>(path.join(import.meta.dirname, '../vite.semi.ts'));
+    const bundles = { ui: module.semiUiBundles, ai: module.semiAiBundles }[name];
     for (const [fileName, build] of Object.entries(bundles)) {
         fs.writeFileSync(path.join(dist, fileName), build());
     }
 }
 
-// svelte-package never deletes stale output, so a removed component would linger in dist
-removeDir(dist);
-execFileSync(bin, ['-i', 'src', '-o', 'dist', '--tsconfig', 'tsconfig.lib.json'], { cwd, stdio: 'inherit' });
+async function main() {
+    const { values: options } = parseArgs({ options: { bundles: { type: 'string' } } });
+    const { bundles } = options;
+    // checked before dist is deleted, so a typo cannot cost the previous build
+    if (bundles !== undefined && bundles !== 'ui' && bundles !== 'ai') throw new Error(`--bundles takes ui or ai, got ${bundles}`);
+    if (!fs.existsSync(bin)) throw new Error('svelte-package is not installed in this package');
 
-// svelte-package leaves its type-generation scratch output behind, which the formatter and linters would pick up
-removeDir(path.join(cwd, '.svelte-kit'));
+    // svelte-package never deletes stale output, so a removed component would linger in dist
+    removeDir(dist);
+    execFileSync(bin, ['-i', 'src', '-o', 'dist', '--tsconfig', 'tsconfig.lib.json'], { cwd, stdio: 'inherit' });
 
-for (const directory of globDist('**/__tests__')) {
-    removeDir(path.join(dist, directory));
+    // svelte-package leaves its type-generation scratch output behind, which the formatter and linters would pick up
+    removeDir(path.join(cwd, '.svelte-kit'));
+
+    for (const directory of globDist('**/__tests__')) {
+        removeDir(path.join(dist, directory));
+    }
+
+    assertDeclarations();
+    rewriteStyleImports();
+    if (bundles) await writeBundles(bundles);
 }
 
-assertDeclarations();
-rewriteStyleImports();
-if (options.bundles) await writeBundles(options.bundles);
+if (import.meta.main) await main();

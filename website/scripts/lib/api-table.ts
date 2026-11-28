@@ -1,5 +1,5 @@
 import { existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import ts from 'typescript';
 import { formatSource } from '../../../scripts/lib/format.ts';
@@ -74,16 +74,16 @@ export function renderTable(group: string, title: string, columns: string[], row
 
 export async function writeFragments(fragments: { path: string; body: string }[], check: boolean, label: string) {
     const outputs = await Promise.all(
-        fragments.map(async ({ path, body }) => ({
-            path,
-            content: await formatSource(path, (body.includes('<ApiType ') ? `import ApiType from '#/components/ApiType.astro';\n\n` : '') + body),
+        fragments.map(async ({ path: filePath, body }) => ({
+            path: filePath,
+            content: await formatSource(filePath, (body.includes('<ApiType ') ? `import ApiType from '#/components/ApiType.astro';\n\n` : '') + body),
         }))
     );
     for (const output of outputs) {
         if (check) {
-            if (!existsSync(output.path) || readFileSync(output.path, 'utf8') !== output.content) throw new Error(`${label} API 片段已过时：${relative(root, output.path)}`);
+            if (!existsSync(output.path) || readFileSync(output.path, 'utf8') !== output.content) throw new Error(`${label} API 片段已过时：${path.relative(root, output.path)}`);
         } else {
-            mkdirSync(dirname(output.path), { recursive: true });
+            mkdirSync(path.dirname(output.path), { recursive: true });
             writeFileSync(output.path, output.content);
         }
     }
@@ -106,7 +106,7 @@ export function apiFiles(framework: string, pages: string[]) {
 /** Every component listed in the framework's `api.<framework>.json` files; `sourceSuffix` is the extension its source must have */
 export function readApiEntries<D extends { source: string }>(framework: string, pages: string[], sourceSuffix = ''): ApiEntry<D>[] {
     return apiFiles(framework, pages).flatMap((file) => {
-        const json = join(website, file);
+        const json = path.join(website, file);
         return Object.entries(readJson<Record<string, D>>(json)).map(([name, description]) => {
             if (!/^[a-z][a-z0-9-]*$/.test(name) || typeof description.source !== 'string' || !description.source.endsWith(sourceSuffix)) throw new Error(`无效组件配置：${json} ${name}`);
             return { json, name, description };
@@ -116,5 +116,5 @@ export function readApiEntries<D extends { source: string }>(framework: string, 
 
 /** The `api/<component>.<framework>.<locale>.mdx` fragments of one entry */
 export function apiFragments<D>({ json, name }: ApiEntry<D>, framework: string, render: (locale: Locale) => string) {
-    return locales.map((locale) => ({ path: join(dirname(json), 'api', `${name}.${framework}.${locale}.mdx`), body: render(locale) }));
+    return locales.map((locale) => ({ path: path.join(path.dirname(json), 'api', `${name}.${framework}.${locale}.mdx`), body: render(locale) }));
 }

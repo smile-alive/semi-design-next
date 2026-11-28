@@ -2,11 +2,12 @@
 // Usage: node website/scripts/dts-jsdoc.ts [package...] (semi-ui-<framework> or semi-ai-<framework>; default all, needs built dist)
 // Output: one PASS/FAIL line per package with injection counts plus unmatched props, exit code 1 on a package that injected or already carried nothing
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import ts from 'typescript';
-import { readJson } from '../../scripts/lib/json.ts';
-import { root, website } from '../../scripts/lib/paths.ts';
+import { root } from '../../scripts/lib/paths.ts';
+import { readApiEntries } from './lib/api-table.ts';
+import { exportedSymbol } from './lib/ts-api.ts';
 
 const packageNames = ['react', 'vue', 'solid', 'svelte'].flatMap((framework) => [`semi-ui-${framework}`, `semi-ai-${framework}`]);
 
@@ -40,14 +41,10 @@ type Entry = ReturnType<typeof readEntries>[number];
 const comment = (text: string) => `/** ${text.replaceAll('*/', '*\\/')} */`;
 
 function readEntries() {
-    return globSync('content/**/api.*.json', { cwd: website })
-        .toSorted()
-        .flatMap((file) =>
-            Object.entries(readJson<Record<string, { source: string; props?: Record<string, { 'en-US': string }> }>>(join(website, file))).map(([name, description]) => {
-                const [path, exportName = 'default'] = description.source.split('#');
-                return { name, path, exportName, props: description.props ?? {} };
-            })
-        );
+    return readApiEntries<{ source: string; props?: Record<string, { 'en-US': string }> }>('*', []).map(({ name, description }) => {
+        const [filePath, exportName = 'default'] = description.source.split('#');
+        return { name, path: filePath, exportName, props: description.props ?? {} };
+    });
 }
 
 // The props of a component as a consumer sees them: Vue's DefineComponent keeps defaulted props in `$props` and the
@@ -63,7 +60,7 @@ function propsTypes(checker: ts.TypeChecker, type: ts.Type, svelte: boolean) {
 }
 
 function createDtsProgram(dist: string) {
-    const rootNames = globSync('**/*.d.ts', { cwd: dist }).map((file) => join(dist, file));
+    const rootNames = globSync('**/*.d.ts', { cwd: dist }).map((file) => path.join(dist, file));
     return ts.createProgram({
         rootNames,
         options: { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, target: ts.ScriptTarget.ESNext, skipLibCheck: true, noEmit: true, types: [] },
@@ -72,21 +69,19 @@ function createDtsProgram(dist: string) {
 
 /** A declaration shared by several components collects several candidates */
 function collectTargets(program: ts.Program, packageName: string, entries: Entry[], report: Report) {
-    const packageDir = join(root, 'packages', packageName);
-    const dist = join(packageDir, 'dist') + '/';
+    const packageDir = path.join(root, 'packages', packageName);
+    const dist = path.join(packageDir, 'dist') + '/';
     const checker = program.getTypeChecker();
     const targets = new Map<string, Target>();
 
     for (const entry of entries.filter((item) => item.path.startsWith(`packages/${packageName}/src/`))) {
-        const distFile = join(dist, relative(join(packageDir, 'src'), join(root, entry.path)).replace(/\.(tsx?|vue)$/, '') + '.d.ts');
+        const distFile = path.join(dist, path.relative(path.join(packageDir, 'src'), path.join(root, entry.path)).replace(/\.(tsx?|vue)$/, '') + '.d.ts');
         const file = program.getSourceFile(distFile);
-        const module = file && checker.getSymbolAtLocation(file);
-        const exported = module && checker.getExportsOfModule(module).find((symbol) => symbol.escapedName === entry.exportName);
-        if (!file || !exported) {
-            report.unmatched.push(`${entry.name}（${relative(root, distFile)} 缺少导出 ${entry.exportName}）`);
+        const component = file && exportedSymbol(checker, file, entry.exportName);
+        if (!file || !component) {
+            report.unmatched.push(`${entry.name}（${path.relative(root, distFile)} 缺少导出 ${entry.exportName}）`);
             continue;
         }
-        const component = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
         const shapes = propsTypes(checker, checker.getTypeOfSymbolAtLocation(component, file), packageName.endsWith('-svelte')).flatMap((type) => (type.isUnion() ? type.types : [type]));
         for (const [prop, description] of Object.entries(entry.props)) {
             const declarations = shapes.flatMap((shape) => checker.getPropertyOfType(shape, prop)?.declarations ?? []);
@@ -99,7 +94,7 @@ function collectTargets(program: ts.Program, packageName: string, entries: Entry
             for (const declaration of local) {
                 const declarationFile = declaration.getSourceFile().fileName;
                 const target = targets.getOrInsertComputed(`${declarationFile}:${declaration.getStart()}`, () => ({ declaration, candidates: [] }));
-                target.candidates.push({ text: comment(description['en-US']), own: dirname(declarationFile) === dirname(distFile) });
+                target.candidates.push({ text: comment(description['en-US']), own: path.dirname(declarationFile) === path.dirname(distFile) });
             }
         }
     }
@@ -139,23 +134,27 @@ function writeInserts(inserts: Insert[]) {
 
 function processPackage(packageName: string, entries: Entry[]) {
     const report: Report = { injected: 0, current: 0, documented: 0, external: 0, conflicts: 0, unmatched: [] };
-    const program = createDtsProgram(join(root, 'packages', packageName, 'dist') + '/');
+    const program = createDtsProgram(path.join(root, 'packages', packageName, 'dist') + '/');
     const targets = collectTargets(program, packageName, entries, report);
     writeInserts([...targets.values()].map((target) => planInsert(target, report)).filter((insert) => insert !== undefined));
     return report;
 }
 
-const { positionals: selected } = parseArgs({ allowPositionals: true });
-for (const name of selected) {
-    if (!packageNames.includes(name)) throw new Error(`未知包：${name}，可选 ${packageNames.join(' ')}`);
+function main() {
+    const { positionals: selected } = parseArgs({ allowPositionals: true });
+    for (const name of selected) {
+        if (!packageNames.includes(name)) throw new Error(`未知包：${name}，可选 ${packageNames.join(' ')}`);
+    }
+    const entries = readEntries();
+    let failed = false;
+    for (const packageName of selected.length ? selected : packageNames) {
+        const report = processPackage(packageName, entries);
+        const ok = report.injected + report.current > 0;
+        failed ||= !ok;
+        console.log(`${ok ? 'PASS' : 'FAIL'} ${packageName}：已注入 ${report.injected}，已是本说明 ${report.current}，已有 JSDoc 跳过 ${report.documented}，外部声明跳过 ${report.external}，说明冲突 ${report.conflicts}，未匹配 ${report.unmatched.length}`);
+        for (const item of report.unmatched) console.log(`  未匹配 ${item}`);
+    }
+    if (failed) process.exitCode = 1;
 }
-const entries = readEntries();
-let failed = false;
-for (const packageName of selected.length ? selected : packageNames) {
-    const report = processPackage(packageName, entries);
-    const ok = report.injected + report.current > 0;
-    failed ||= !ok;
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${packageName}：已注入 ${report.injected}，已是本说明 ${report.current}，已有 JSDoc 跳过 ${report.documented}，外部声明跳过 ${report.external}，说明冲突 ${report.conflicts}，未匹配 ${report.unmatched.length}`);
-    for (const item of report.unmatched) console.log(`  未匹配 ${item}`);
-}
-if (failed) process.exitCode = 1;
+
+if (import.meta.main) main();

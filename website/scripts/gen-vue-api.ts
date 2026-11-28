@@ -1,11 +1,11 @@
 // Generates the Vue API tables (api/<component>.vue.<locale>.mdx) from vue-component-meta and api.vue.json descriptions.
 // Usage: node scripts/gen-vue-api.ts [--check] [<category>/<page>...]   (run in website/; without pages, every page)
 // Output: one MDX fragment per component and locale, exit code 1 on --check when a fragment is stale or missing
-import { dirname, resolve } from 'node:path';
+import path from 'node:path';
 import ts from 'typescript';
 import { createCheckerByJson, type ComponentMeta, type ExposeMeta, TypeMeta } from 'vue-component-meta';
 import { apiFragments, apiType, byName, type Description, type Locale, readApiEntries, renderTable, root, runCli, writeFragments } from './lib/api-table.ts';
-import { exportedSymbol, findTsConfig, readTsConfig } from './lib/ts-api.ts';
+import { exportedSymbol, findTsConfig, isCallTo, readTsConfig, unwrap } from './lib/ts-api.ts';
 
 type Group = 'props' | 'events' | 'slots' | 'exposed';
 export interface ApiDescription {
@@ -37,7 +37,10 @@ const headings: Record<Locale, string[][]> = {
 // semiDefault(component, prop, fallback) reads the global default first; the table documents the fallback
 function defaultValue(member: object) {
     const value = 'default' in member && typeof member.default === 'string' ? member.default : 'undefined';
-    return /^semiDefault\(\s*"[^"]*",\s*"[^"]*",\s*([\s\S]*)\)(?: as [\s\S]+)?$/.exec(value)?.[1] ?? value;
+    const file = ts.createSourceFile('default.ts', `(${value})`, ts.ScriptTarget.Latest);
+    const statement = file.statements[0];
+    const call = statement && ts.isExpressionStatement(statement) ? unwrap(statement.expression) : undefined;
+    return call && isCallTo(call, 'semiDefault') && call.arguments[2] ? call.arguments[2].getText(file) : value;
 }
 
 export function renderApi(meta: VueApi, description: ApiDescription, locale: Locale) {
@@ -65,7 +68,7 @@ function checkerOf(config: string) {
     return checkers.getOrInsertComputed(config, () => {
         const json = readTsConfig(config);
         // Same reason as programOptions in lib/ts-api.ts: union order would otherwise follow unrelated source files
-        return createCheckerByJson(dirname(config), { ...json, compilerOptions: { ...json.compilerOptions, stableTypeOrdering: true } }, { schema: false });
+        return createCheckerByJson(path.dirname(config), { ...json, compilerOptions: { ...json.compilerOptions, stableTypeOrdering: true } }, { schema: false });
     });
 }
 
@@ -108,7 +111,7 @@ export function ownProps(meta: Pick<ComponentMeta, 'props'>) {
 export async function generateApis(check: boolean, pages: string[]) {
     const entries = readApiEntries<ApiDescription>('vue', pages);
     const fragments = entries.flatMap((entry) => {
-        const meta = extractApi(resolve(root, entry.description.source));
+        const meta = extractApi(path.resolve(root, entry.description.source));
         return apiFragments(entry, 'vue', (locale) => renderApi(meta, entry.description, locale));
     });
     await writeFragments(fragments, check, 'Vue');
