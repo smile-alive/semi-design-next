@@ -194,7 +194,7 @@
 
 - 文档站：`pnpm --filter semi-website exec astro dev --port <端口> --host 127.0.0.1` 在后台运行，结束时只停自己启动的进程；check-pages 显式传 `http://127.0.0.1:<端口>`。
 - 浏览器测试：`vp test run --project <项目>-browser --browser.api.port=<端口> <目录...>`。
-- 主检出用默认值：文档站 4321，api 端口 63315。其他检出位置（worktree）各自分配不同的端口。
+- 主检出用默认值：文档站 4321，api 端口 23315。其他检出位置（worktree）各自分配不同的端口。
 - 不用根 `package.json` 中写死端口的 `pnpm site:dev`、`site:preview`、`site:stop`（`site:stop` 还会停掉别人的服务）。
 
 ## 验证范围

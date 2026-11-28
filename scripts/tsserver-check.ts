@@ -1,12 +1,6 @@
-// Reports what VS Code's TypeScript server shows for TS files: the workspace tsserver (js/ts.tsdk.path) with the Vue
-// and Svelte extensions' plugins, opening each file on its own the way the editor does. Unlike `pnpm typecheck`, it
-// catches files no tsconfig lists as a root: tsc checks those only through an importer, the editor puts them in an
-// inferred project with default options.
-// Usage: node scripts/tsserver-check.ts [--all | file...]; no argument checks files changed since the merge base with
-// release plus uncommitted and untracked ones.
-// Output: one line per error and per use of a `@deprecated` API with the owning tsconfig, files left in an inferred
-// project, then a summary; exit code 1 on any error or deprecated use. Run `pnpm build` first: package tsconfigs read
-// semi-foundation's dist.
+// Reports what the editor's tsserver (with the Vue and Svelte plugins) shows per file. Unlike `pnpm typecheck`, it also
+// checks files no tsconfig lists, which the editor puts in an inferred project.
+// Usage: node scripts/tsserver-check.ts [--all | file...], default files changed since release. Run `pnpm build` first.
 import { fork } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,16 +16,14 @@ const TS_FILE = /\.(?:[cm]?ts|tsx)$/;
 type Diagnostic = ts.server.protocol.Diagnostic;
 type Response = ts.server.protocol.Response;
 
-// Deprecated APIs kept on purpose: file -> API name as tsserver quotes it -> why. List only uses that are reported.
+// Deprecated uses kept on purpose: file -> API name -> reason.
 const deprecatedExemptions: Record<string, Record<string, string>> = {
-    // Both are opened by code that holds no event object (Tooltip's trigger="custom", Solid's `enabled` accessor), and
-    // window.event is the only way to tell the press still being dispatched from the next one; it is legacy but kept by
-    // the DOM standard and every supported browser.
+    // Neither caller holds an event object; window.event is the only way to tell the opening press from the next one.
     'packages/shared/semi-foundation/src/components/tooltip/foundation.ts': { event: 'window.event marks the opening press' },
     'packages/semi-ui-solid/src/primitives/use-click-outside.ts': { event: 'window.event marks the enabling press' },
 };
 
-// the extensions bundle the plugins; without them every .vue and .svelte import is reported as missing
+// without the extensions' plugins every .vue and .svelte import is reported missing
 function extensionDir(id: string) {
     const dir = path.join(os.homedir(), '.vscode/extensions');
     const found = fs.globSync(`${id}-*`, { cwd: dir }).toSorted((a, b) => a.localeCompare(b, 'en', { numeric: true }));
@@ -52,7 +44,6 @@ async function main() {
     }
 
     const probes = [extensionDir('vue.volar'), extensionDir('svelte.svelte-vscode')];
-    // --useNodeIpc replaces tsserver's Content-Length framing on stdio with Node IPC messages
     const server = fork(path.join(root, 'node_modules/typescript/lib/tsserver.js'), ['--useNodeIpc', '--disableAutomaticTypingAcquisition', '--globalPlugins', 'vue-typescript-plugin-pack,typescript-svelte-plugin', '--pluginProbeLocations', probes.join(',')], {
         cwd: root,
         execArgv: ['--max-old-space-size=8192'],
@@ -96,7 +87,7 @@ async function main() {
         const diagnostics = [...(await request<Diagnostic[]>('syntacticDiagnosticsSync', { file })), ...(await request<Diagnostic[]>('semanticDiagnosticsSync', { file }))];
         const format = ({ start, code, text }: Diagnostic) => `${relative}:${start.line}:${start.offset} TS${code} ${text.split('\n')[0]} [${owner}]`;
         errors.push(...diagnostics.filter((d) => d.category === 'error').map(format));
-        // deprecated uses are suggestions (the editor's strikethrough), which tsc never reports
+        // deprecated uses are suggestion diagnostics, which tsc never reports
         const suggestions = await request<Diagnostic[]>('suggestionDiagnosticsSync', { file });
         const exempt = Object.keys(deprecatedExemptions[relative] ?? {});
         deprecated.push(...suggestions.filter((d) => d.reportsDeprecated && !exempt.some((name) => d.text.includes(`'${name}'`))).map(format));
@@ -104,7 +95,7 @@ async function main() {
     });
     for (const file of files) await check(file);
     bar.done();
-    // disconnect() sometimes leaves tsserver alive (about 1 run in 10), which keeps this process from exiting
+    // disconnect() sometimes leaves tsserver alive, which keeps this process from exiting
     server.kill();
 
     for (const line of errors) console.log(line);
