@@ -13,5 +13,10 @@
         "strictNullChecks": false,
         "verbatimModuleSyntax": true,
         "skipLibCheck": true
+    },
+    // typescript-svelte-plugin rescans the whole project for every .svelte file event, so a build (svelte-package writes
+    // to .svelte-kit, then dist) stalls tsserver for minutes; no project loads those .svelte files, only their .d.ts
+    "watchOptions": {
+        "excludeFiles": ["**/dist/**/*.svelte", "**/.svelte-kit/**/*.svelte"]
     }
 }
