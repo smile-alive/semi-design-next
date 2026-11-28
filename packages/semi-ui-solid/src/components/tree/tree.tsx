@@ -177,7 +177,7 @@ export default function Tree(rawProps: TreeProps) {
         directory: Boolean(local.directory),
         expandAction: local.expandAction ?? false,
         hasLoadData: Boolean(local.loadData),
-        labelEllipsis: Boolean(local.labelEllipsis ?? local.virtualize),
+        labelEllipsis: local.labelEllipsis ?? Object.keys(local.virtualize ?? {}).length > 0,
         dragOverNodeKey: state().dragOverNodeKey,
         dropPosition: state().dropPosition,
         renderLabel: local.renderLabel,

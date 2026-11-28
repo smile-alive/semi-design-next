@@ -12,21 +12,21 @@
     const emit = defineEmits<{ expand: [event: MouseEvent] }>();
     const slots = defineSlots<{ expandIcon?: (props: TreeExpandIconSlotProps) => VNode[] }>();
 
-    const context = useTreeContext();
+    const context = useTreeContext('NodeArrow');
 
     const prefix = cssClasses.PREFIX_OPTION;
 
     // a custom expand icon takes the part class only: its element is the user's own
-    const iconClass = () => normalizeClass([`${prefix}-expand-icon`, context?.view.value.classNames?.itemSwitcher]);
+    const iconClass = () => normalizeClass([`${prefix}-expand-icon`, context.view.value.classNames?.itemSwitcher]);
 
-    const switcherClass = (own: string) => [own, context?.view.value.classNames?.itemSwitcher];
+    const switcherClass = (own: string) => [own, context.view.value.classNames?.itemSwitcher];
 
-    const switcherStyle = () => context?.view.value.styles?.itemSwitcher;
+    const switcherStyle = () => context.view.value.styles?.itemSwitcher;
 
     // One function for the slot parameter and the binding, so an element binding the onClick it receives is clicked once
     const handleClick = (event: MouseEvent) => emit('expand', event);
 
-    const isLeaf = () => isTreeNodeLeaf(props.row, context?.view.value.hasLoadData);
+    const isLeaf = () => isTreeNodeLeaf(props.row, context.view.value.hasLoadData);
 
     const iconNodes = (): KeyedNode[] | null => {
         if (!slots.expandIcon) {

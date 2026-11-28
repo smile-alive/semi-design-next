@@ -1,5 +1,6 @@
-import { type Accessor, createComputed, createEffect, onCleanup } from 'solid-js';
+import { type Accessor, createComputed } from 'solid-js';
 import { assertHotKeys, matchHotKeys } from '@fibrae/semi-foundation/components/hot-keys/foundation';
+import useEventListener from './use-event-listener';
 
 export interface UseHotKeysOptions {
     /** Calls `preventDefault` on the matching keydown, e.g. to keep the browser's own shortcut from running */
@@ -16,17 +17,16 @@ export interface UseHotKeysOptions {
 export default function useHotKeys(hotKeys: Accessor<KeyboardEvent['key'][]>, onHotKey: (e: KeyboardEvent) => void, options: Accessor<UseHotKeysOptions> = () => ({})) {
     createComputed(() => assertHotKeys(hotKeys()));
 
-    createEffect(() => {
-        const target = options().getListenerTarget?.() ?? document.body;
-        const listener = (event: KeyboardEvent) => {
+    useEventListener(
+        () => options().getListenerTarget?.() ?? document.body,
+        'keydown',
+        (event) => {
             if (matchHotKeys(hotKeys(), event)) {
                 if (options().preventDefault) {
                     event.preventDefault();
                 }
                 onHotKey(event);
             }
-        };
-        target.addEventListener('keydown', listener);
-        onCleanup(() => target.removeEventListener('keydown', listener));
-    });
+        }
+    );
 }

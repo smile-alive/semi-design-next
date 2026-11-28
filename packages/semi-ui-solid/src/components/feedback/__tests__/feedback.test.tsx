@@ -441,11 +441,11 @@ describe('Feedback', () => {
         expect(submit()).toBeDisabled();
     });
 
-    it('popup：okButtonProps.loading 与内置挂起态任一为真即显示加载态', async () => {
+    it('popup：okButtonProps.loading 传入时优先于内置挂起态', async () => {
         let resolve!: () => void;
         const onOk = vi.fn<() => Promise<void>>(() => new Promise<void>((r) => (resolve = r)));
         const loadingCls = `${BASE_CLASS_PREFIX}-button-loading`;
-        const { rerender } = renderFeedback({ okButtonProps: { loading: false }, visible: true, onOk });
+        const { rerender } = renderFeedback({ visible: true, onOk });
         fireEvent.click(screen.getByText('😃'));
         fireEvent.click(submit());
         expect(submit()).toHaveClass(loadingCls);
@@ -453,6 +453,8 @@ describe('Feedback', () => {
         await vi.waitFor(() => expect(submit()).not.toHaveClass(loadingCls));
         rerender({ okButtonProps: { loading: true, disabled: false }, visible: true, onOk });
         expect(submit()).toHaveClass(loadingCls);
+        rerender({ okButtonProps: { loading: false, disabled: false }, visible: true, onOk });
+        expect(submit()).not.toHaveClass(loadingCls);
     });
 
     it('类型：FeedbackProps 按 mode 判别，FeedbackValue 含 number 与 boolean', () => {

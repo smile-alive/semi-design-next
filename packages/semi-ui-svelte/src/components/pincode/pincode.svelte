@@ -41,7 +41,7 @@
 
     // The inputs are the focus targets, so their description and state go to each one; on the root a Tooltip's
     // tabindex would add an extra tab stop. The caller's name stays on the group.
-    const cellKeys = new Set(['id', 'tabindex', 'aria-describedby', 'aria-errormessage', 'aria-invalid', 'aria-required']);
+    const cellKeys = new Set(['id', 'tabindex', 'tabIndex', 'aria-describedby', 'aria-errormessage', 'aria-invalid', 'aria-required']);
 
     // injected by Form: not DOM attributes, and no single cell carries the code's name
     const dropped = new Set<string>([...FORM_INJECTED_PROP_KEYS, 'name']);

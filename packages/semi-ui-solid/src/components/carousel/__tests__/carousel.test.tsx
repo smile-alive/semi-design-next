@@ -406,7 +406,7 @@ describe('Carousel', () => {
                     rightArrow: { props: { onClick } },
                 },
             });
-            expect(query(container, 'arrow-prev')).toBeNull();
+            expect(query(container, 'arrow-prev')).toHaveClass('custom-left');
             expect(container.querySelector('.custom-left')).toHaveTextContent(/^L$/);
             expect(query(container, 'arrow-next')).toBeEmptyDOMElement();
             clickNext(container);

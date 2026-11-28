@@ -118,9 +118,9 @@
 
     const onClose = (event: MouseEvent) => foundation.handleCancel(event);
 
-    // animation events bubble; a descendant's animation is not the sheet's
-    const onAnimationEnd = (event: AnimationEvent) => {
-        if (event.target === event.currentTarget) {
+    // animation events bubble; a descendant's animation is not the sheet's. A multi-part exit animation fires one event per part, so the sheet waits for the last
+    const onAnimationEnd = (event: AnimationEvent & { currentTarget: HTMLElement }) => {
+        if (event.target === event.currentTarget && !event.currentTarget.getAnimations().some((animation) => 'animationName' in animation && animation.playState === 'running')) {
             endAnimation();
         }
     };

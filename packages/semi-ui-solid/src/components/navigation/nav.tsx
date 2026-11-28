@@ -34,7 +34,7 @@ const defaultProps = {
 
 // items configs may carry app data (e.g. `path`), so only these keys, `data-*` and `aria-*` reach the item
 const ITEM_CONFIG_KEYS: ReadonlySet<string> = new Set(['itemKey', 'indent', 'isCollapsed', 'link', 'linkOptions', 'disabled', 'class', 'style', 'classNames', 'styles', 'forwardRef', 'ref', 'tabIndex', 'tooltipHideDelay', 'tooltipShowDelay', 'onClick', 'onMouseEnter', 'onMouseLeave']);
-const SUB_CONFIG_KEYS: ReadonlySet<string> = new Set(['itemKey', 'indent', 'isCollapsed', 'isOpen', 'disabled', 'class', 'style', 'ref', 'classNames', 'styles', 'dropdownProps', 'subDropdownProps', 'onMouseEnter', 'onMouseLeave']);
+const SUB_CONFIG_KEYS: ReadonlySet<string> = new Set(['itemKey', 'indent', 'disabled', 'class', 'style', 'ref', 'classNames', 'styles', 'dropdownProps', 'subDropdownProps', 'onMouseEnter', 'onMouseLeave']);
 
 function pickConfigProps(config: object, allowed: ReadonlySet<string>) {
     return Object.fromEntries(Object.entries(config).filter(([key]) => allowed.has(key) || /^(data|aria)-/.test(key)));

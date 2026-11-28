@@ -410,6 +410,7 @@ export default function TreeSelect<T extends TreeSelectNodeValue = TreeSelectNod
 
     const hasValue = TreeSelectFoundation.hasValue(props, view);
     const clearable = TreeSelectFoundation.isClearable(props, view);
+    const virtualized = Boolean(virtualize && Object.keys(virtualize).length);
 
     const contextValue: TreeContextValue = useMemo(
         () => ({
@@ -423,11 +424,11 @@ export default function TreeSelect<T extends TreeSelectNodeValue = TreeSelectNod
             multiple,
             renderLabel,
             renderFullLabel,
-            labelEllipsis: typeof labelEllipsis === 'undefined' ? virtualize : labelEllipsis,
+            labelEllipsis: labelEllipsis ?? virtualized,
             classNames: { empty: classNames?.empty, item: classNames?.item, itemTitle: classNames?.itemTitle, itemSwitcher: classNames?.itemSwitcher },
             styles: { empty: styles?.empty, item: styles?.item, itemTitle: styles?.itemTitle, itemSwitcher: styles?.itemSwitcher },
         }),
-        [loadData, disabled, expandAction, foundation, multiple, renderLabel, renderFullLabel, labelEllipsis, virtualize, classNames, styles]
+        [loadData, disabled, expandAction, foundation, multiple, renderLabel, renderFullLabel, labelEllipsis, virtualized, classNames, styles]
     );
 
     // a callback, so passing it to a user searchRender is not a ref access during render

@@ -19,9 +19,9 @@
     const itemAttrs = (item: TimelineData) => omit(item, ['content', 'time', 'extra', 'color', 'type', 'position', 'dot', 'onClick', 'classNames', 'styles']);
 
     const handleClick = (event: MouseEvent & { currentTarget: HTMLElement }, onClick: (event: MouseEvent) => void) => {
-        // Interactive content in an extra inside this item, nested items' extras included, must not also trigger the item
+        // Interactive content in this item's own extra must not also trigger the item; a nested Timeline's extra belongs to its own li
         const inExtra = event.target instanceof Element ? event.target.closest(`.${itemCls}-content-extra`) : null;
-        if (inExtra && event.currentTarget.contains(inExtra)) return;
+        if (inExtra?.closest('li') === event.currentTarget) return;
         onClick(event);
     };
 

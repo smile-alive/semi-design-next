@@ -83,9 +83,7 @@ function TreeNode(props: TreeNodeProps): React.ReactNode {
     const onDoubleClick = (e: React.MouseEvent) => {
         e.stopPropagation();
         e.nativeEvent.stopImmediatePropagation();
-        if (typeof context.onNodeDoubleClick === 'function') {
-            context.onNodeDoubleClick(e, props);
-        }
+        context.onNodeDoubleClick?.(e, props);
         if (expandAction === 'doubleClick') {
             onExpand(e);
         }
@@ -128,7 +126,6 @@ function TreeNode(props: TreeNodeProps): React.ReactNode {
     };
 
     const dragProps = {
-        onDoubleClick,
         onDragStart: draggable ? onDragStart : undefined,
         onDragEnter: draggable ? onDragEnter : undefined,
         onDragOver: draggable ? onDragOver : undefined,
@@ -242,7 +239,7 @@ function TreeNode(props: TreeNodeProps): React.ReactNode {
     const labelCls = clsx(getTreeLabelClassMap(props, rowFlags));
 
     return (
-        <li className={nodeCls} style={rowStyle} data-key={eventKey} {...rowAria} role="treeitem" onClick={onClick} onContextMenu={onContextMenu} {...dragProps}>
+        <li className={nodeCls} style={rowStyle} data-key={eventKey} {...rowAria} role="treeitem" onClick={onClick} onContextMenu={onContextMenu} onDoubleClick={onDoubleClick} {...dragProps}>
             <Indent isEnd={isEnd} level={level} prefixcls={prefixcls} showLine={showLine} />
             {renderArrow()}
             <span className={labelCls}>

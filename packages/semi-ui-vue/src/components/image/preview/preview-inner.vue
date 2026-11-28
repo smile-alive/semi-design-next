@@ -232,7 +232,7 @@
                 :adaptiveTip="props.adaptiveTip"
                 :classNames="props.classNames"
                 :curPage="currentIndex + 1"
-                :disableDownload="props.disableDownload"
+                :disableDownload="props.disableDownload || total === 0"
                 :disabledNext="!showNext"
                 :disabledPrev="!showPrev"
                 :downloadTip="props.downloadTip"

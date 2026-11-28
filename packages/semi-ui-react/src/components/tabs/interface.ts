@@ -99,23 +99,23 @@ export interface TabPaneProps extends ElementProps<'div'> {
 }
 
 export interface TabContextValue {
-    activeKey?: string | null;
+    activeKey: string | null | undefined;
     classNames?: TabsProps['classNames'];
     styles?: TabsProps['styles'];
     type?: TabType;
     /** Default close handler for TabItems that are not given deleteTabItem, e.g. in a custom renderTabBar */
-    deleteTabItem?: (tabKey: string, event: MouseEvent) => void;
+    deleteTabItem: (tabKey: string, event: MouseEvent) => void;
     lazyRender?: boolean;
-    panes?: Array<PlainTab>;
+    panes: Array<PlainTab>;
     tabPaneMotion?: boolean;
     tabPosition?: TabPosition;
     prevActiveKey?: string | null;
     forceDisableMotion?: boolean;
-    tabsId?: string;
+    tabsId: string;
     /** The tab that takes the Tab stop when no tab in the tablist is selected (none is, or it sits in the more menu) */
     tabbableKey?: string;
     /** Default keydown handler for TabItems that are not given handleKeyDown, e.g. in a custom renderTabBar */
-    handleKeyDown?: (event: React.KeyboardEvent, itemKey: string, closable: boolean) => void;
+    handleKeyDown: (event: React.KeyboardEvent, itemKey: string, closable: boolean) => void;
     /** false when only the active tab has a panel in the document */
-    everyPanelMounted?: boolean;
+    everyPanelMounted: boolean;
 }

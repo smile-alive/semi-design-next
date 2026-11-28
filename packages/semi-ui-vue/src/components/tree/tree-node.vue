@@ -26,13 +26,8 @@
         fullLabel?: (props: TreeFullLabelSlotProps) => VNode[];
     }>();
 
-    const found = useTreeContext();
+    const context = useTreeContext('TreeNode');
 
-    if (!found) {
-        throw new Error('A tree row renders only inside Tree or TreeSelect');
-    }
-
-    const context = found;
     const prefix = cssClasses.PREFIX_OPTION;
 
     const isDisabled = () => Boolean(context.view.value.treeDisabled || props.row.disabled);

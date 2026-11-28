@@ -1,8 +1,10 @@
 import type React from 'react';
 import { useId, useRef } from 'react';
 import clsx from 'clsx';
+import { omitBy, pickBy } from 'es-toolkit';
 import { type SliderPart, cssClasses } from '@fibrae/semi-foundation/components/slider/constants';
 import SliderFoundation, { type SliderAdapter, type SliderProps as BasicSliderProps, type SliderState } from '@fibrae/semi-foundation/components/slider/foundation';
+import { isAriaKey } from '@fibrae/semi-foundation/utils';
 import '@fibrae/semi-foundation/components/slider/slider.scss';
 import { type ElementProps, useDefaultProps, useFoundation } from '../../base/index';
 import { useMergedRef } from '../../hooks/index';
@@ -14,6 +16,9 @@ type Foundation = SliderFoundation<BasicSliderProps>;
 type Adapter = SliderAdapter<BasicSliderProps>;
 
 const prefixCls = cssClasses.PREFIX;
+
+// the root has no role, so aria-* only reaches assistive technology on the handle inputs that carry the slider role
+const isAria = (_: unknown, key: string) => isAriaKey(key);
 
 export interface SliderProps extends BasicSliderProps, ElementProps<'div', 'defaultValue' | 'onChange' | 'onMouseUp' | 'onKeyDown'> {
     /** A mark's label; any node, rendered next to the mark and in its tooltip */
@@ -98,7 +103,7 @@ export default function Slider(rawProps: SliderProps) {
         insetLabel,
         insetLabelId,
         onKeyDown,
-        ...rest
+        ...others
     } = props as SliderProps &
         React.AriaAttributes & {
             tabIndex?: number;
@@ -137,6 +142,8 @@ export default function Slider(rawProps: SliderProps) {
     const { tipVisible, tipChildren } = SliderFoundation.computeHandleVisibleVal(props, { ...state, currentValue });
     const markKeys = marks ? Object.keys(marks) : [];
     const trackStyle: React.CSSProperties = layout.track ? { [layout.track.sizeProp]: layout.track.size, [layout.startProp]: layout.track.start } : {};
+    const handleAria = pickBy(others, isAria);
+    const rest = omitBy(others, isAria);
 
     const renderHandle = (pos: 'min' | 'max') => {
         const index = pos === 'min' ? 0 : 1;
@@ -174,6 +181,7 @@ export default function Slider(rawProps: SliderProps) {
                         name={name}
                         type="range"
                         className={`${cssClasses.HANDLE}-input`}
+                        {...handleAria}
                         style={vertical ? { writingMode: 'vertical-lr' } : undefined}
                         aria-describedby={ariaDescribedby}
                         aria-errormessage={ariaErrormessage}

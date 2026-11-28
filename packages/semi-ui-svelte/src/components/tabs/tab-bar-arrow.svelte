@@ -56,7 +56,17 @@
         <Button aria-label={label} disabled icon={arrowIcon} theme="borderless" />
     </div>
 {:else if showRestInDropdown}
-    <Dropdown clickToHide clickTriggerToHide disableFocusListener position={position === 'start' ? 'bottomLeft' : 'bottomRight'} showTick trigger="hover" {...dropdownProps} class={[`${prefix}-dropdown`, classNames?.dropdown, dropdownProps?.class] as unknown as string} style={styles?.dropdown}>
+    <Dropdown
+        clickToHide
+        clickTriggerToHide
+        disableFocusListener
+        position={position === 'start' ? 'bottomLeft' : 'bottomRight'}
+        showTick
+        trigger="hover"
+        {...dropdownProps}
+        class={[`${prefix}-dropdown`, classNames?.dropdown, dropdownProps?.class] as unknown as string}
+        style={[styles?.dropdown, dropdownProps?.style].filter(Boolean).join('; ') || undefined}
+    >
         {#snippet child({ props })}
             {@render arrowBox(props)}
         {/snippet}

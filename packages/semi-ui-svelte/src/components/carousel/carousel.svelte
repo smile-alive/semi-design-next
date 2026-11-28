@@ -142,13 +142,20 @@
     };
 
     const handlePrev = (event: MouseEvent & { currentTarget: EventTarget & HTMLButtonElement }) => {
-        leftProps.onclick?.(event);
-        foundation.prev();
+        // a caller's onclick replaces the built-in switch
+        if (leftProps.onclick) {
+            leftProps.onclick(event);
+        } else {
+            foundation.prev();
+        }
     };
 
     const handleNext = (event: MouseEvent & { currentTarget: EventTarget & HTMLButtonElement }) => {
-        rightProps.onclick?.(event);
-        foundation.next();
+        if (rightProps.onclick) {
+            rightProps.onclick(event);
+        } else {
+            foundation.next();
+        }
     };
 
     watch(
@@ -249,7 +256,7 @@
                 }}
                 aria-label={arrowLabel(leftProps, Boolean(leftArrow), leftNamed, locale().locale.prev)}
                 class={[`${arrow}-prev`, `${arrow}-${theme}`, classNames?.prevArrow, leftProps.class]}
-                style={styles?.prevArrow ?? leftProps.style}
+                style={[styles?.prevArrow, leftProps.style].filter(Boolean).join('; ') || undefined}
                 type="button"
                 x-semi-prop="leftArrow"
                 onclick={handlePrev}
@@ -267,7 +274,7 @@
                 }}
                 aria-label={arrowLabel(rightProps, Boolean(rightArrow), rightNamed, locale().locale.next)}
                 class={[`${arrow}-next`, `${arrow}-${theme}`, classNames?.nextArrow, rightProps.class]}
-                style={styles?.nextArrow ?? rightProps.style}
+                style={[styles?.nextArrow, rightProps.style].filter(Boolean).join('; ') || undefined}
                 type="button"
                 x-semi-prop="rightArrow"
                 onclick={handleNext}

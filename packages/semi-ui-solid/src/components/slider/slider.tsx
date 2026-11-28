@@ -3,9 +3,10 @@ import clsx from 'clsx';
 import { isEqual } from 'es-toolkit';
 import { cssClasses, type SliderPart } from '@fibrae/semi-foundation/components/slider/constants';
 import SliderFoundation, { type SliderAdapter, type SliderProps as BasicSliderProps, type SliderState } from '@fibrae/semi-foundation/components/slider/foundation';
+import { isAriaKey } from '@fibrae/semi-foundation/utils';
 import '@fibrae/semi-foundation/components/slider/slider.scss';
 import { type ElementProps, useDefaultProps, useFoundation } from '../../base/index';
-import { autofocus, callHandler, omitFormInjected, forwardFocus, mergeRefs, mergeStyles } from '../../utils/index';
+import { autofocus, callHandler, omitFormInjected, forwardFocus, mergeRefs, mergeStyles, splitControlAttrs } from '../../utils/index';
 import useConfig from '../config-provider/use-config';
 import { useLocale } from '../locale';
 import Tooltip from '../tooltip';
@@ -54,7 +55,7 @@ const defaultProps = {
 export default function Slider(rawProps: SliderProps) {
     const props = useDefaultProps('Slider', rawProps, defaultProps);
 
-    const [local, rest] = splitProps(omitFormInjected(props), [
+    const [local, others] = splitProps(omitFormInjected(props), [
         'class',
         'ref',
         'defaultValue',
@@ -104,6 +105,8 @@ export default function Slider(rawProps: SliderProps) {
         'onMouseLeave',
     ]);
 
+    // the handle inputs carry the slider role, so the remaining aria-* belong on them
+    const [inputAria, rest] = splitControlAttrs(others, isAriaKey);
     const foundationProps: FoundationProps = props;
 
     const config = useConfig();
@@ -239,6 +242,7 @@ export default function Slider(rawProps: SliderProps) {
                                 foundation.handleKeyDown(event, pos);
                             }}
                             onKeyUp={foundation.handleKeyUp}
+                            {...inputAria}
                         />
                         <Show when={dot()}>{(handleDot) => <div class={cssClasses.HANDLE_DOT} style={{ width: handleDot().size, height: handleDot().size, 'background-color': handleDot().color }} />}</Show>
                     </span>

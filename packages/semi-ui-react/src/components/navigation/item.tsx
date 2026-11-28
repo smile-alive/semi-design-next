@@ -89,7 +89,7 @@ export function NavItemShell({ ref, itemContent, wrapperProps, itemConfig, ...pr
         ...rest
     } = props;
 
-    const context = useNavContext();
+    const context = useNavContext('Nav.Item');
     const icon = useUnwrappedLazy(rawIcon);
     const toggleIcon = useUnwrappedLazy(rawToggleIcon);
 
@@ -105,12 +105,12 @@ export function NavItemShell({ ref, itemContent, wrapperProps, itemConfig, ...pr
                 const { itemConfig: config, ...given } = base.getProps();
                 return copySelectedItem(config ? { ...config, level: given.level } : given, isValidElement);
             },
-            selectSelf: () => base.getContexts().updateSelectedKeys?.([base.getProp('itemKey')]),
+            selectSelf: () => base.getContexts().updateSelectedKeys([base.getProp('itemKey')]),
             getSelectedKeysIsControlled: () => base.getContexts().selectedKeysIsControlled,
             notifyGlobalOnSelect: (data) => base.getContexts().onSelect?.(data as OnSelectedData),
             notifyGlobalOnClick: (data) => base.getContexts().onClick?.(data),
             notifyClick: (data) => base.getProps().onClick?.(data),
-            getSelected: () => Boolean(base.getContexts().selectedKeys?.includes(base.getProp('itemKey'))),
+            getSelected: () => base.getContexts().selectedKeys.includes(base.getProp('itemKey')),
         }),
         context
     );
@@ -120,8 +120,8 @@ export function NavItemShell({ ref, itemContent, wrapperProps, itemConfig, ...pr
     // a sub nav styles its own root (subNav), so only a leaf item takes the item part
     const itemPartCls = isSubNav ? undefined : navClassNames?.item;
     const rootStyle = isSubNav ? style : { ...navStyles?.item, ...style };
-    const isCollapsed = isCollapsedProp || Boolean(context.isCollapsed);
-    const selected = Boolean(context.selectedKeys?.includes(itemKey));
+    const isCollapsed = isCollapsedProp || context.isCollapsed;
+    const selected = context.selectedKeys.includes(itemKey);
     const setItemRef = useMergedRef(forwardRef, ref);
     const isPopupItem = Boolean(isInSubNav) && (isCollapsed || mode === strings.MODE_HORIZONTAL);
 

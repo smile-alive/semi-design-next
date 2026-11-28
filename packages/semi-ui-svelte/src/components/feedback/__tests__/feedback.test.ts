@@ -645,13 +645,15 @@ describe('Svelte Feedback 按钮属性', () => {
         expect(order).toEqual(['click', 'cancel']);
     });
 
-    it.each(['popup', 'modal'] as const)('%s：使用方 loading 与内置挂起态任一为真则加载', async (mode) => {
+    it.each(['popup', 'modal'] as const)('%s：使用方 loading 优先，不传才跟随内置挂起态', async (mode) => {
         const pending = deferred();
         const onOk = vi.fn<() => Promise<void>>(() => pending.promise);
         const { store } = await setup({ mode, motion: false, okButtonProps: { loading: false }, onOk });
         await click(screen.getByText('😃'));
-        expect(submit()).not.toHaveClass(loadingCls);
         await click(submit());
+        expect(onOk).toHaveBeenCalled();
+        expect(submit()).not.toHaveClass(loadingCls);
+        update(store, { okButtonProps: { loading: undefined, disabled: false } });
         expect(submit()).toHaveClass(loadingCls);
         pending.resolve();
         await waitFor(() => expect(submit()).not.toHaveClass(loadingCls));

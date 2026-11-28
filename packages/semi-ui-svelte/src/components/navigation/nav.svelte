@@ -50,9 +50,6 @@
 
     let navElement = $state<HTMLElement>();
 
-    // Texts remount on collapse/expand, so they fade in only while the width animates
-    let settledCollapsed = $state(untrack(() => isCollapsed ?? false));
-
     const prefix = cssClasses.PREFIX;
 
     // $state.snapshot: a parent mutating its own array in place still shows up as a change of the key
@@ -95,6 +92,10 @@
     const formatted = $derived(NavigationFoundation.getFormattedItems({ items }));
     const navView = $derived(NavigationFoundation.deriveView(foundationProps, states(), formatted.itemKeysMap));
     const collapsed = $derived(navView.isCollapsed);
+
+    // Texts remount on collapse/expand, so they fade in only while the width animates; seeded from the derived value, as a horizontal nav is never collapsed
+    let settledCollapsed = $state(untrack(() => collapsed));
+
     const collapseAnimating = $derived(collapsed !== settledCollapsed);
 
     setNavContext({

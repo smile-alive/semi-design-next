@@ -21,7 +21,7 @@ function TagGroup(rawProps: TagGroupProps) {
     const props = useDefaultProps('TagGroup', rawProps, defaultProps);
     const { style, className, maxTagCount, restCount, size, avatarShape, showPopover, popoverProps, onTagClose, onPlusNMouseEnter, mode, tagList: _tagList, ...rest } = props;
 
-    // strictNullChecks is off, so `mode?: undefined` cannot discriminate the union; the casts carry the mode contract.
+    // the props returned by useDefaultProps no longer discriminate on `mode` (the else branch narrows to never), so the casts carry the mode contract.
     // Read from props: narrowing the destructured `mode` would narrow onTagClose with it, to never under strict mode
     const tagList = props.tagList;
     const tagKeys = props.mode === 'custom' ? [] : getTagListKeys(tagList as TagProps[]);
@@ -34,7 +34,7 @@ function TagGroup(rawProps: TagGroupProps) {
                   const tagProps: TagProps = { ...tag };
                   tagProps.size = tagProps.size || size;
                   tagProps.avatarShape = tagProps.avatarShape || avatarShape;
-                  if (!tagProps.tagKey) {
+                  if (tagProps.tagKey == null) {
                       const { children } = tagProps;
                       // the index keeps keys stable across renders, so tags are not remounted
                       tagProps.tagKey = typeof children === 'string' || typeof children === 'number' ? children : index;

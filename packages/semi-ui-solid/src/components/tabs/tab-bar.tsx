@@ -315,8 +315,6 @@ export default function TabBar(props: TabBarProps) {
                                 {(layout) => (
                                     <>
                                         <Dropdown
-                                            class={clsx(`${cssClasses.TABS_BAR}-more-dropdown-${local.type}`, local.classNames?.dropdown)}
-                                            style={local.styles?.dropdown}
                                             clickToHide
                                             position="bottomLeft"
                                             render={
@@ -327,6 +325,8 @@ export default function TabBar(props: TabBarProps) {
                                             showTick
                                             trigger="hover"
                                             {...moreOptions()?.dropdownProps}
+                                            class={clsx(`${cssClasses.TABS_BAR}-more-dropdown-${local.type}`, local.classNames?.dropdown, moreOptions()?.dropdownProps?.class)}
+                                            style={mergeStyles(local.styles?.dropdown, moreOptions()?.dropdownProps?.style)}
                                         >
                                             {moreTrigger()}
                                         </Dropdown>

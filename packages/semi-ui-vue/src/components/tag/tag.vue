@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { Text, useAttrs } from 'vue';
+    import { useAttrs } from 'vue';
     import { cssClasses } from '@fibrae/semi-foundation/components/tag/constants';
     import { moveFocusToAdjacentTag } from '@fibrae/semi-foundation/components/tag/focus';
     import { formatLocale } from '@fibrae/semi-foundation/locale';
@@ -9,6 +9,7 @@
     import { useControllable } from '../../composables/index';
     import { hasClickListener } from '../../utils/index';
     import Avatar from '../avatar';
+    import getAvatarText from '../avatar/text';
     import useLocale from '../locale/use-locale';
     import type { TagCloseEvent, TagEmits, TagProps, TagSlots } from './interface';
 
@@ -47,10 +48,7 @@
 
     const interactive = () => hasClickListener(attrs) || props.closable;
 
-    const stringContent = (): string | undefined => {
-        const children = slots.default?.();
-        return children?.length === 1 && children[0].type === Text && typeof children[0].children === 'string' ? children[0].children : undefined;
-    };
+    const stringContent = () => getAvatarText(slots.default?.() ?? []);
 
     const ariaLabel = () => {
         if (typeof attrs['aria-label'] === 'string') return attrs['aria-label'];

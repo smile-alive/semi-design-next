@@ -249,19 +249,7 @@
 {/snippet}
 
 {#snippet itemElement()}
-    <ItemShell
-        {...attrs.root}
-        class={[outer.classNames?.subNav, attrs.root.class as ClassValue, { [`${prefix}-sub-wrap`]: !(outer.isInSubNav && isPopup) }]}
-        {content}
-        {disabled}
-        isCollapsed={outer.isCollapsed}
-        isInSubNav={outer.isInSubNav}
-        isSubNav
-        {itemKey}
-        {level}
-        style={joinStyles(outer.styles?.subNav, attrs.root.style as string | undefined)}
-        {text}
-    />
+    <ItemShell {...attrs.root} class={[outer.classNames?.subNav, attrs.root.class as ClassValue, `${prefix}-sub-wrap`]} {content} {disabled} isCollapsed={outer.isCollapsed} isInSubNav={outer.isInSubNav} isSubNav {itemKey} {level} style={joinStyles(outer.styles?.subNav, attrs.root.style as string | undefined)} {text} />
 {/snippet}
 
 <WrapperOutlet isInSubNav={outer.isInSubNav} isSubNav {itemElement} itemProps={given} />

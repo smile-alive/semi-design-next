@@ -3,6 +3,7 @@ import { useId, useImperativeHandle, useRef } from 'react';
 import clsx from 'clsx';
 import { cssClasses, type ScrollListItemPart } from '@fibrae/semi-foundation/components/scroll-list/constants';
 import ItemFoundation, { type Item, type ScrollItemAdapter, type ScrollItemBaseState, wheelMode } from '@fibrae/semi-foundation/components/scroll-list/item-foundation';
+import '@fibrae/semi-foundation/components/scroll-list/scroll-list.scss';
 import { type ElementProps, type Motion, useDefaultProps, useFoundation } from '../../base/index';
 
 const prefix = cssClasses.PREFIX;

@@ -152,6 +152,7 @@ function Tree(rawProps: TreeProps) {
     const treeId = useId();
 
     const listCls = clsx(`${prefixcls}-option-list`, { [`${prefixcls}-option-list-block`]: blockNode });
+    const virtualized = Boolean(virtualize && Object.keys(virtualize).length);
 
     const scrollWhenRendered = (liveRows: BasicFlattenNode[]) => {
         const request = scrollRequest.current;
@@ -245,11 +246,11 @@ function Tree(rawProps: TreeProps) {
             renderFullLabel,
             dragOverNodeKey: view.dragOverNodeKey,
             dropPosition: view.dropPosition,
-            labelEllipsis: labelEllipsis === undefined ? virtualize : labelEllipsis,
+            labelEllipsis: labelEllipsis ?? virtualized,
             classNames,
             styles,
         }),
-        [disabled, icon, foundation, expandAction, directory, multiple, loadData, renderLabel, draggable, renderFullLabel, view.dragOverNodeKey, view.dropPosition, labelEllipsis, virtualize, classNames, styles]
+        [disabled, icon, foundation, expandAction, directory, multiple, loadData, renderLabel, draggable, renderFullLabel, view.dragOverNodeKey, view.dropPosition, labelEllipsis, virtualized, classNames, styles]
     );
 
     const getNodeProps = (treeNode: FlattenNode): TreeNodeProps | null => {

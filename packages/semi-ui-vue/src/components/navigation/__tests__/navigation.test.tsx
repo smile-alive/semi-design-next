@@ -1015,7 +1015,7 @@ describe('Navigation 行为', () => {
             expect(popupOf('用户列表')).toHaveStyle({ width: '180px' });
         });
 
-        it('弹层里嵌套的 Sub 不带 -sub-wrap，内联的 Sub 带', async () => {
+        it('弹层里嵌套的 Sub 与外层 Sub 都带 -sub-wrap', async () => {
             useFakeTimers();
             renderNav({ mode: 'horizontal' }, () => (
                 <SubNav itemKey="more" text="更多">
@@ -1029,7 +1029,7 @@ describe('Navigation 行为', () => {
             await hover(getSubTitle('更多'));
             await vi.advanceTimersByTimeAsync(100);
             expect(getSubTitle('更多').closest('li')).toHaveClass(`${prefixCls}-sub-wrap`);
-            expect(getSubTitle('嵌套').closest('li')).not.toHaveClass(`${prefixCls}-sub-wrap`);
+            expect(getSubTitle('嵌套').closest('li')).toHaveClass(`${prefixCls}-sub-wrap`);
         });
 
         it('classNames 与 styles 按部位落到对应元素', async () => {

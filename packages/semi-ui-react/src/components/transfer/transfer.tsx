@@ -13,6 +13,7 @@ import { useIsServerRender } from '../../hooks/index';
 import { VirtualList, type VirtualListRowProps } from '../../internal/index';
 import type { RenderItemProps } from '../../internal/sortable';
 import type { SortableHandle } from '../../internal/sortable/types';
+import { hasContent } from '../../utils/index';
 import Button from '../button';
 import { Checkbox } from '../checkbox/index';
 import Input, { type InputProps } from '../input/index';
@@ -340,7 +341,7 @@ export default function Transfer(rawProps: TransferProps) {
         }
         return (
             <div className={clsx(`${prefixCls}-empty`, `${prefixCls}-${side}-empty`, classNames?.empty)} style={styles?.empty}>
-                {custom || fallback}
+                {hasContent(custom) ? custom : fallback}
             </div>
         );
     };

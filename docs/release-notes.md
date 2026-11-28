@@ -139,10 +139,9 @@
 - Vue：`LocaleConsumer` 使用默认作用域插槽，`useLocale(name)` 返回 computed。
 - Svelte：`useLocale(name)` 返回函数，读取写成 `locale().locale.xxx`；`LocaleConsumer` 的内容写在 `children` snippet 中。最外层不传 `locale` 时 context 值为 `null`（同 Vue）。
 
-### ResizeObserver（深路径导入 `@fibrae/semi-ui-react/resize-observer`）
+### ResizeObserver
 
-- 破坏性（类型）：`children` 必填且为单个 `ReactElement`，`ReactResizeObserverProps` 不再接受 `className`、`style`。观察子元素下的第一个 DOM 节点，不再给子元素注入 `ref`；子元素在第一个节点前插入、移除第一个节点或替换根节点时，观察目标随之切换到新的第一个节点。
-- Solid：从 `@fibrae/semi-ui-solid/resize-observer` 深路径导入，组件名 `SolidResizeObserver`，Props 类型为 `SolidResizeObserverProps`；`children` 可为任意 JSX，观察其中第一个元素（跳过文本节点），换根节点时观察目标随之切换。
+- 破坏性：不再提供 ResizeObserver 组件（React、Solid 内部仍有同名组件，位于 `internal/`，不属于公开 API），改用 `useResizeObserver`：React 从 `@fibrae/semi-ui-react/hooks` 导入，Vue 从 `@fibrae/semi-ui-vue/composables` 导入，Solid 从 `@fibrae/semi-ui-solid/primitives` 导入，签名见「全局」一节。
 - Svelte：没有 ResizeObserver 组件，改用 attachment `observeResize(onResize)`，写成 `<div {@attach observeResize(onResize)}>`，从 `@fibrae/semi-ui-svelte/hooks` 导入；回调收到 `ResizeObserverEntry[]`，元素移除时自动断开；不提供 `observeParent`、`observerProperty`、`delayTick`。
 
 ### Badge
@@ -212,8 +211,8 @@
 - Vue：`prefix`、`suffix`、`insetLabel`、`clearIcon`、`addonBefore`、`addonAfter` 改为同名插槽；`class`、`style` 落在外层 `.semi-input-number`，其余属性落在原生 input。
 - Solid：`ref` 是 `.semi-input-number` 根元素，其 `focus()`、`blur()` 作用于原生 input，`focus()` 套用 `preventScroll` 属性；原生 input 用 `inputRef` 取得，不提供 `InputNumberHandle`。`onUpClick`、`onDownClick` 的 `e` 为原生 `PointerEvent`，长按连发期间沿用开始按下的那次事件；`onFocus`、`onBlur` 为原生 `FocusEvent`。
 - Svelte：`value` 可绑定，没有 `defaultValue`；回调为 `onChange`、`onNumberChange`、`onUpClick`、`onDownClick`、`onFocus`、`onBlur`、`onKeyDown`。
-- 破坏性（深路径导入）：foundation `components/input-number/foundation` 的 protected 方法 `doParse(value, { checkPrec, adjustPrec, clampToRange })`、`doFormat(value, { adjustPrec, forDisplay })` 改用选项对象，`doParse` 的三个选项默认 `false`，`doFormat` 的 `adjustPrec` 默认 `true`。
 - Svelte：`prefix`、`suffix`、`insetLabel`、`clearIcon`、`addonBefore`、`addonAfter` 是 snippet；实例方法经 `bind:this` 调用：`focus(options)`、`blur`、`select`、`setSelectionRange`、`getInput()`、`getNativeElement()`；未声明属性落到原生 input，`class`、`style` 落到 `.semi-input-number` 外层；放在 InputGroup 里时跟随分组的 `size`、`disabled`。
+- 破坏性（深路径导入）：foundation `components/input-number/foundation` 的 protected 方法 `doParse(value, { checkPrec, adjustPrec, clampToRange })`、`doFormat(value, { adjustPrec, forDisplay })` 改用选项对象，`doParse` 的三个选项默认 `false`，`doFormat` 的 `adjustPrec` 默认 `true`。
 
 ### DatePicker
 
@@ -290,8 +289,8 @@
 - Svelte：Popover 触发器写法同 Tooltip，可聚焦触发器用 `child` snippet 展开 `props`，不传时包进 Tooltip 的 span；内容用 `content({ initialFocusRef })` snippet；`visible` 可绑定，配 `onVisibleChange`，没有 `defaultVisible`；对话框名称键为 `'aria-label'`、`'aria-labelledby'`、`'aria-describedby'`；`class`、`style` 落在弹层上，`style` 只接受字符串，未传 `arrowStyle` 时箭头颜色读 `style` 里的 `background-color`、`border-color`；`focusTrigger()`、`rePosition()` 经 `bind:this` 调用；箭头 svg 带 `aria-hidden="true"`。
 - 行为变化：`guardFocus` 的 Tab 环由 FocusTrapHandle 处理，焦点停在弹层容器本身时按 Tab 也被圈住；`guardFocus` 每次打开读取一次，打开期间修改要到下次打开才生效。`mouseLeaveDelay` 小于 `mouseEnterDelay` 的警告统一按 `(mouseLeaveDelay ?? 0) < (mouseEnterDelay ?? 0)` 判断，两个延时变化时重新检查。
 - 行为变化：Vue、Solid、Svelte 的弹层在 KeepAlive 激活、`<Activity>` 重新显示时也会重新检查指针是否仍在触发器上（React 原本如此）；Vue KeepAlive 失活时释放弹层的 layer。
-- 破坏性（深路径导入）：foundation `components/tooltip/adjust-position` 的 `adjustPosition` 删除 `containerRect` 输入，只按视口判断是否翻转。
 - React：Server Component 中 Tooltip、Popover、Dropdown 包着的元素在 dev 下以 lazy 形态到达浏览器时，照常作为触发器，不再多包一层 `semi-tooltip-trigger-wrapper`，hydration 不再报不一致。
+- 破坏性（深路径导入）：foundation `components/tooltip/adjust-position` 的 `adjustPosition` 删除 `containerRect` 输入，只按视口判断是否翻转。
 
 ### Modal、SideSheet
 
@@ -349,8 +348,8 @@
 - React：`onFilterDropdownVisibleChange` 传入非函数的非空值时抛 TypeError（原来先判断是否为函数）。
 - 可访问性：表体内容超出可视区时可用键盘聚焦滚动（`tabindex="0"`，原来只有设了 `scroll.y` 才可聚焦）；不拆分表头的表格，表体在可滚动时带 `role="group"` 与语言包 `Table.scrollRegion` 名称；固定表头、虚拟化时滚动容器在 `role="table"` 内，只可聚焦，不加角色和名称。标题为空的列在表头单元格内渲染视觉隐藏的 `Table.untitledColumn` 文本（类名 `semi-table-column-untitled`）。只剩图标的排序按钮（`useFullRender` 时标题函数拿到的排序器、标题为空的可排序列）以下一次排序动作（`Table.ascend`、`Table.descend`、`Table.cancelSort`）命名，四个框架一致。
 - 每个叶子列都声明数值 `width` 时，表头与表体的 table 带 `min-width`（列宽之和），WebKit 不再把 `table-layout: auto` 的表格压到容器宽度、按比例缩小各列。
-- 破坏性（深路径导入）：foundation `components/table/foundation` 的 `TableAdapter` 新增必填的 `getHeaderWrapper()`，表头与表体的横向滚动同步由 `TableFoundation.handleScroll(target)` 处理；`components/table/utils` 的 `getRecordKey` 签名改为 `(record, rowKey)` 泛型。
 - 破坏性（类型）：React、Solid 的 `VirtualizedOnScrollArgs.scrollOffset` 改为必填；`OnFilter` 首参名改为 `value`。
+- 破坏性（深路径导入）：foundation `components/table/foundation` 的 `TableAdapter` 新增必填的 `getHeaderWrapper()`，表头与表体的横向滚动同步由 `TableFoundation.handleScroll(target)` 处理；`components/table/utils` 的 `getRecordKey` 签名改为 `(record, rowKey)` 泛型。
 
 ### Checkbox、Switch
 
@@ -851,6 +850,7 @@
 - 破坏性：删除 `railStyle`，改用 `classNames.rail`、`styles.rail`，落在轨道上。
 - 破坏性（类型）：`SliderState.focusPos` 改名 `activeHandle`；`tipFormatter` 参数为 `number`（每个手柄单独调用），删除类型 `tipFormatterBasicType`；`handleDot` 改为 `HandleDot | HandleDot[]`。
 - 每个手柄内改为视觉隐藏的原生 `input type="range"`（`.semi-slider-handle-input`）：`getByRole('slider')` 返回该 input，`aria-valuenow` 等不再输出，改读 `value`、`min`、`max`、`disabled`，`onKeyDown` 绑定在它上；新增 `name`；方向键由组件处理，各浏览器一致：`vertical` 时指向 `max` 一端的方向键（默认下，`verticalReverse` 时上）与右方向键增加值，水平 RTL 时左方向键增加值；Home、End 也由组件处理，设为最小值与最大值（Safari 原生垂直 range 会对调二者）；PageUp、PageDown 仍由原生 range 处理；foundation 的 `handleKeyDown` 改为 `(event, pos)`；步长网格从 `min` 起算；无 `value` 时初始位置为 `min`（原为 0）；指针按下轨道或手柄聚焦 input 时不显示键盘焦点环。
+- 未声明的 `aria-*` 落在手柄的 range input 上，不落在根元素。
 - Vue：`value` 改 `modelValue`；`onAfterChange`、`onMouseUp` 改为 `afterChange`、`mouseUp` 事件；`marks`、`tipFormatter` 只收字符串或数字，节点用 `#mark`、`#tip` 插槽。
 - Solid：`ref` 是根元素，其 `focus()` 聚焦起点手柄（范围模式下为第一个手柄），`blur()` 释放持有焦点的手柄；`autofocus` 为小写，同样聚焦起点手柄。`onKeyDown`、`onFocus`、`onBlur` 为原生 DOM 事件；手柄 Tooltip 不通过 `aria-describedby` 关联；开启 `tooltipOnMark` 时标签与气泡各调用一次，各自持有独立的节点。
 - Solid 破坏性（类型）：`marks` 只收字符串或数字，节点用 `renderMark(value, label)`。
@@ -929,6 +929,7 @@
 
 - 新增 `classNames`、`styles` 部位：`item`（标签）、`itemIcon`、`itemClose`、`pane`（标签页面板）、`extra`（`tabBarExtraContent` 容器）、`arrow`（折叠模式两端的翻页箭头）、`more`（「更多」按钮）、`dropdown`（箭头下拉与「更多」下拉浮层）。
 - 破坏性：自定义 `renderTabBar`、`tabBar` 插槽收到的标签栏属性中，`className`、`style`（Vue、Solid、Svelte 为 `class`、`style`）改为完整的 `classNames`、`styles`；React 与 Solid 的 TabBar 属性 `dropdownClassName`、`dropdownStyle` 删除，改用 `classNames.dropdown`、`styles.dropdown`。
+- 行为变化：「更多」下拉保留内置类名，`classNames.dropdown`、`styles.dropdown` 与 `more.dropdownProps` 的类名、样式合并生效，不再互相替换（折叠模式的箭头下拉同理）。
 - 破坏性：删除 `tabBarClassName`、`tabBarStyle`、`contentStyle`、`visibleTabsStyle`，改用 `classNames`、`styles` 的 `tabBar`、`content`、`visibleTabs`（折叠模式下可见页签的滚动容器）键。
 - 破坏性（主题 token）：`$radius-tabs_tab_card_left` 由四值圆角改为单个半径值，使用处按逻辑角赋值；左侧卡片式页签的圆角在 RTL 下镜像，LTR 不变。
 - 破坏性：删除 `TabPane.isTabPane`，改为声明 `elementType: 'Tabs.TabPane'`；删除 `TabBarProps.closable`；`activeKey` 类型加入 `null`；`onTabClick` 事件参数为 `MouseEvent | KeyboardEvent`；非受控 Tabs 的当前 key 不在新列表中时回落到第一个启用的页签；children 写法只把 `TabPane` 当页签。
@@ -1084,6 +1085,7 @@
 - ScrollList：滚动列（TimePicker 的时间列同用）的键盘处理放行带 Alt、Ctrl、Meta 的按键（如 Alt+ArrowDown），不再 `preventDefault`、不改选中项。
 - Carousel：`ref.stop()` 后手动切换、焦点离开、幻灯片增加等都不再恢复自动播放，直到 `ref.play()`；`prefers-reduced-motion: reduce` 时不自动播放且无切换动画；键盘焦点进入时暂停自动播放；非当前幻灯片带 `inert`。
 - Carousel 箭头改为原生 `<button type="button">`（`arrowProps.*.props` 类型改为 `ButtonHTMLAttributes<HTMLButtonElement>`），指示点改为 `role="tab"` 的 button；新增语言包键 `Carousel.indicators`、`Carousel.slideN`、`Carousel.carousel`、`Carousel.slide`（自定义语言包需补齐）与主题变量 `$radius-carousel_arrow`，箭头高度由 39px 改为 32px。
+- 行为变化：`arrowProps.*.props` 的 `className`（Vue、Solid、Svelte 为 `class`）追加在内置类名之后，不再替换；`style` 在 `styles.prevArrow`、`styles.nextArrow` 之后合并。传了 `onClick` 时只调用使用方的，不切换幻灯片（同原 Semi）。
 - Typography 的复制按钮与展开、收起控件改为原生 `<button type="button">`，`ellipsis.onExpand` 事件类型改为 `React.MouseEvent<HTMLButtonElement>`，复制按钮不再带内联 `margin-left`；`ellipsis` 对象中写成 `undefined` 的 `rows`、`pos`、`suffix` 取默认值（`1`、`'end'`、`''`）；无 `href` 的 `link` 有点击监听时获得 `role="link"`；`disabled` 的 `link` 不再触发 `link.onClick`。
 - 修复（Vue、Svelte）：`link` 里写成 `undefined` 的 `aria-describedby` 不再覆盖省略提示的关联，链接仍以 Tooltip 作描述，与 React、Solid 一致。
 - 破坏性：Numeral 不再支持函数 children；`CopyableConfig`、`LinkType` 的深路径从 `typography/title` 移到 `typography/interface`；`BaseTypographyProps` 不再从入口导出；类型上 `ScrollItemProps` 不再包含 `children`，ScrollItem 的 `motion` 收为 `boolean`，`onSelect` 参数收窄为 `T & { type?: string | number; index: number }`。

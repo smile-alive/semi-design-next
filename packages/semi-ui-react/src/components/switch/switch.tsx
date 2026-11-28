@@ -6,6 +6,7 @@ import SwitchFoundation, { type SwitchAdapter, type SwitchState } from '@fibrae/
 import { isAriaKey, type Size } from '@fibrae/semi-foundation/utils';
 import '@fibrae/semi-foundation/components/switch/switch.scss';
 import { type ElementProps, useDefaultProps, useFoundation } from '../../base/index';
+import { hasContent } from '../../utils/index';
 import Spin from '../spin';
 
 type Foundation = SwitchFoundation<SwitchProps, React.ChangeEvent<HTMLInputElement>>;
@@ -94,8 +95,8 @@ export default function Switch(rawProps: SwitchProps) {
         [cssClasses.LOADING]: loading,
     });
 
-    const showCheckedText = checkedText && checked && size !== 'small';
-    const showUncheckedText = uncheckedText && !checked && size !== 'small';
+    const showCheckedText = hasContent(checkedText) && checked && size !== 'small';
+    const showUncheckedText = hasContent(uncheckedText) && !checked && size !== 'small';
 
     // the root has no role, so aria-* only reaches assistive technology on the input that carries role="switch"
     const isAria = (_: unknown, key: string) => isAriaKey(key);

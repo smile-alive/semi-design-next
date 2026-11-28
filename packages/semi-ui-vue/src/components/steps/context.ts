@@ -21,7 +21,7 @@ export interface StepsContextValue {
     change: (stepNumber: number) => void;
 }
 
-export const [provideStepsContext, useStepsContext] = createContext<StepsContextValue>('Steps', { optional: true });
+export const [provideStepsContext, useStepsContext] = createContext<StepsContextValue>('Steps');
 
 export interface StepItemView {
     index: number;

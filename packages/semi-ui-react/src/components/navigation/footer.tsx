@@ -19,7 +19,7 @@ export interface NavFooterProps extends BaseProps, ElementProps<'div', 'onClick'
 }
 
 function NavFooter({ ref, style, styles, className, classNames, collapseButton: rawCollapseButton = false, collapseText, onClick, children, ...rest }: NavFooterProps) {
-    const { isCollapsed, mode, toggleCollapsed, locale } = useNavContext();
+    const { isCollapsed, mode, toggleCollapsed, locale } = useNavContext('Nav.Footer');
     const collapseButton = useUnwrappedLazy(rawCollapseButton);
 
     let content: React.ReactNode = children;

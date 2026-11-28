@@ -118,7 +118,7 @@ function Card(rawProps: CardProps) {
                         {children}
                     </Skeleton>
                 )}
-                {Array.isArray(actions) && (
+                {Array.isArray(actions) && actions.length > 0 && (
                     <div className={clsx(`${prefixcls}-body-actions`, classNames?.actions)} style={styles?.actions}>
                         <Space spacing={12}>
                             {actions.map((item, idx) => (

@@ -35,4 +35,4 @@ export interface TreeContextValue {
     onNodeDrop?: (event: DragEvent, row: TreeRowProps) => void;
 }
 
-export const [provideTreeContext, useTreeContext] = createContext<TreeContextValue>('Tree', { optional: true });
+export const [provideTreeContext, useTreeContext] = createContext<TreeContextValue>('Tree');

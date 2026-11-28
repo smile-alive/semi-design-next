@@ -108,13 +108,12 @@
     const disabledOkButton = $derived(isFeedbackValueEmpty(states().value));
 
     const buttonProps = (kind: 'ok' | 'cancel'): FeedbackButtonProps => {
-        const popup = mode === 'popup';
         const custom = kind === 'ok' ? okButtonProps : cancelButtonProps;
         const pending = (kind === 'ok' ? states().onOKReturnPromiseStatus : states().onCancelReturnPromiseStatus) === 'pending';
         return {
             ...custom,
             ...(kind === 'ok' && { disabled: custom?.disabled ?? disabledOkButton }),
-            ...((popup || custom?.loading !== undefined) && { loading: Boolean(custom?.loading) || pending }),
+            loading: custom?.loading ?? pending,
         };
     };
 

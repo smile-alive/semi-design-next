@@ -20,7 +20,7 @@ export interface NavHeaderProps extends BaseProps, ElementProps<'div'> {
 }
 
 function NavHeader({ ref, children, style, styles, className, classNames, logo, text, link, linkOptions, ...rest }: NavHeaderProps) {
-    const { isCollapsed } = useNavContext();
+    const { isCollapsed } = useNavContext('Nav.Header');
 
     let wrappedChildren = (
         <>

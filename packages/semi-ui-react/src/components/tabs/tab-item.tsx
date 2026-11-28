@@ -28,7 +28,7 @@ export interface TabItemProps extends ElementProps<'div', 'onClick'> {
 }
 
 export default function TabItem({ ref, tab, size, type, icon, selected, closable, disabled, itemKey, deleteTabItem, tabPosition, handleKeyDown, onClick, className: userClassName, ...restProps }: TabItemProps) {
-    const { classNames, styles, tabsId, everyPanelMounted, type: contextType, tabPosition: contextTabPosition, deleteTabItem: contextDeleteTabItem, handleKeyDown: contextHandleKeyDown, tabbableKey } = useTabsContext();
+    const { classNames, styles, tabsId, everyPanelMounted, type: contextType, tabPosition: contextTabPosition, deleteTabItem: contextDeleteTabItem, handleKeyDown: contextHandleKeyDown, tabbableKey } = useTabsContext('Tabs.TabItem');
     const { locale } = useLocale('Tabs');
 
     const tabType = type ?? contextType;
@@ -38,13 +38,11 @@ export default function TabItem({ ref, tab, size, type, icon, selected, closable
     // the foundation finds the sibling tabs through the closest role="tablist", so a custom bar must render one
     const handleKey = handleKeyDown ?? contextHandleKeyDown;
 
-    // outside Tabs there is no panel to point to, and with a single mounted panel only the active tab has one
-    const ids = tabsId
-        ? {
-              id: getTabId(tabsId, itemKey),
-              'aria-controls': everyPanelMounted || selected ? getPanelId(tabsId, itemKey) : undefined,
-          }
-        : null;
+    // with a single mounted panel only the active tab has one
+    const ids = {
+        id: getTabId(tabsId, itemKey),
+        'aria-controls': everyPanelMounted || selected ? getPanelId(tabsId, itemKey) : undefined,
+    };
 
     const className = clsx(
         cssClasses.TABS_TAB,
@@ -80,7 +78,7 @@ export default function TabItem({ ref, tab, size, type, icon, selected, closable
             }}
             onKeyDown={(event) => {
                 restProps.onKeyDown?.(event);
-                handleKey?.(event, itemKey, closable);
+                handleKey(event, itemKey, closable);
             }}
         >
             {Boolean(icon) && (
@@ -97,7 +95,7 @@ export default function TabItem({ ref, tab, size, type, icon, selected, closable
                     role="button"
                     onClick={(e: MouseEvent<HTMLSpanElement>) => {
                         if (!disabled) {
-                            handleDelete?.(itemKey, e);
+                            handleDelete(itemKey, e);
                         }
                     }}
                 />
