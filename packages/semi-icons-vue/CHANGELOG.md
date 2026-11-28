@@ -1,5 +1,16 @@
 # @fibrae/semi-icons-vue
 
+## 0.13.0
+
+### Minor Changes
+
+- 697f130: 新增图标 `IconPin`、`IconPinStroked`、`IconPinOff`、`IconPinOffStroked`、`IconHardDrive`、`IconHardDriveStroked`。
+
+### Patch Changes
+
+- Updated dependencies [697f130]
+    - @fibrae/semi-icons-core@0.13.0
+
 ## 0.12.0
 
 ### Patch Changes

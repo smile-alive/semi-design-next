@@ -1,5 +1,13 @@
 # @fibrae/semi-foundation
 
+## 0.13.0
+
+### Patch Changes
+
+- 4c1698c: InputNumber 货币模式下 `precision` 只补齐没传的 `minimumFractionDigits`、`maximumFractionDigits`，与显式传入的一侧冲突时让位，不再抛 RangeError。
+- 1766c70: TimePicker 打开时变为 `disabled` 后，退场中的面板不再响应键盘选择，不触发 `onChange`。
+- @fibrae/semi-json-viewer-core@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes

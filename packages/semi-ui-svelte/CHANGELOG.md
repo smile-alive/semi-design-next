@@ -1,5 +1,15 @@
 # @fibrae/semi-ui-svelte
 
+## 0.13.0
+
+### Patch Changes
+
+- Updated dependencies [697f130]
+- Updated dependencies [4c1698c]
+- Updated dependencies [1766c70]
+    - @fibrae/semi-icons-svelte@0.13.0
+    - @fibrae/semi-foundation@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
