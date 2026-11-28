@@ -1,7 +1,7 @@
 import { RuleTester } from 'eslint';
 import vue from 'eslint-plugin-vue';
 import { describe, it } from 'vite-plus/test';
-import { builtinOwnLine } from '../builtin-own-line.ts';
+import { builtinOwnLine } from '../builtin-own-line.vue.ts';
 
 RuleTester.describe = describe;
 RuleTester.it = it;

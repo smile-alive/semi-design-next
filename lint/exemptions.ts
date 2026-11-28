@@ -21,6 +21,11 @@ export const exemptions: Exemption[] = [
         files: ['packages/plugins/{semi-vite,semi-rspack,semi-webpack}/__tests__/fixture/**'],
         off: ['no-restricted-imports'],
     },
+    // Registers the Vue template rule, which needs Vue's own parser to tell which line breaks render
+    {
+        files: ['lint/vue/eslint.ts'],
+        off: ['no-restricted-imports'],
+    },
     // Registers the Astro integration of each demo framework
     {
         files: ['website/astro.config.ts'],

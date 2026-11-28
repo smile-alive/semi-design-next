@@ -3,7 +3,7 @@ import vue from 'eslint-plugin-vue';
 import accessibility from 'eslint-plugin-vuejs-accessibility';
 import { defineConfig } from 'eslint/config';
 import { templateTernary } from '../template-ternary.ts';
-import { builtinOwnLine } from './builtin-own-line.ts';
+import { builtinOwnLine } from './builtin-own-line.vue.ts';
 import { vueExemptions } from './exemptions.ts';
 
 // SFC templates, which oxlint cannot parse (D-2); `overlappingRules` turns off what oxlint checks in the script
