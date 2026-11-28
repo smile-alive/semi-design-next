@@ -102,7 +102,7 @@ export PATH="$(mise where node@26.10.0)/bin:$(mise where pnpm@12.9.1):$PATH" VIT
 | 浏览器测试 | `vp test run --project <项目>-browser <目录...>`，项目为 `common` 或框架名 |
 | lint | `pnpm lint:code <路径...>`（即 `vp lint --deny-warnings`；直接敲 `vp lint` 会因根脚本同名多打一行提示），`pnpm lint:scopes`，`pnpm lint:private`，`pnpm lint:layers`（foundation 的导入分层），`pnpm lint:class-order`，`pnpm lint:component-order`，`pnpm lint:scss-variables`，`pnpm lint:click-outside`（自管下拉不重复挂点外部监听），`pnpm lint:style`，`pnpm lint:docs`（文档表格列数与 MDX 编译）；前七项合并为 `pnpm lint:rules`；反复重跑整条 lint 用 `vp run --cache lint`，没变的步骤直接回放结果；各框架的专属检查 `pnpm lint:<框架>` 见其 lint.md |
 | 格式 | `pnpm format:check` |
-| 类型 | `pnpm build && pnpm typecheck`（框架包和部分测试 tsconfig 读取 foundation 已构建的 dist，foundation 有改动时先 build） |
+| 类型 | `pnpm build && pnpm typecheck`（框架包和部分测试 tsconfig 读取 foundation 已构建的 dist，foundation 有改动时先 build）；编辑器里的报错用 `pnpm typecheck:editor [--all \| 文件...]`，用工作区的 tsserver 加 VS Code 的 Vue、Svelte 插件逐个打开文件，能查出不在任何 tsconfig 根文件里、落进推断项目的文件，以及 `@deprecated` API 的使用（默认查相对 release 的改动；必须保留的废弃用法在脚本的 `deprecatedExemptions` 按文件登记原因） |
 | 覆盖率 | `pnpm test:coverage`（全局阈值在 `vitest/index.ts`，包级阈值在所属框架的 `vitest/<框架>/index.ts`；不含 SSR 与 hydration 项目，它们由 `pnpm test:ssr` 另跑；两者已在 `check:full` 中） |
 | 打包产物 | `pnpm build && pnpm test:packed` |
 | 入口体积 | `pnpm build && pnpm size`（`semi-ui-react` 每个运行时导出单独导入的 gzip 体积对照 `size-budget.json`，超 3% 即失败）；组件逻辑或依赖导致体积有意变化时用 `pnpm size --update` 更新预算；合入后跑一次 |
