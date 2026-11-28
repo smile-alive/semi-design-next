@@ -51,6 +51,8 @@ export default defineConfig({
             { files: ['*.svelte'], options: { htmlWhitespaceSensitivity: 'strict' } },
             // The landing page shows these files in narrow cards, so they break props one per line
             { files: ['website/src/components/landing/samples/**'], options: { printWidth: 80, singleAttributePerLine: true } },
+            // Host fixture apps follow the docs' import order: a stylesheet imported ahead of the components fixes the cascade
+            { files: ['vitest/*/hosts/*/{app,variants}/**'], options: { sortImports: false } },
         ],
         sortPackageJson: false,
         sortImports: {
@@ -97,10 +99,10 @@ export default defineConfig({
         },
     },
     staged: {
-        // *.d.ts files are lint-ignored, so a commit touching only them must not fail on "no files to lint"
+        // *.d.ts files and host fixture apps are lint-ignored, so a commit touching only them must not fail on "no files to lint"
         '*.{js,jsx,ts,tsx,mjs,cjs}': ['vp lint --fix --deny-warnings --no-error-on-unmatched-pattern', 'vp fmt'],
-        '*.vue': ['vp lint --fix --deny-warnings', 'eslint --fix --max-warnings 0 --no-warn-ignored', 'vp fmt'],
-        '*.svelte': ['vp lint --fix --deny-warnings', 'eslint --fix --max-warnings 0 --no-warn-ignored', 'vp fmt'],
+        '*.vue': ['vp lint --fix --deny-warnings --no-error-on-unmatched-pattern', 'eslint --fix --max-warnings 0 --no-warn-ignored', 'vp fmt'],
+        '*.svelte': ['vp lint --fix --deny-warnings --no-error-on-unmatched-pattern', 'eslint --fix --max-warnings 0 --no-warn-ignored', 'vp fmt'],
         '*.{scss,css}': ['stylelint --fix --max-warnings 0', 'vp fmt'],
         '*.astro': 'stylelint --fix --max-warnings 0',
         // oxfmt ignores pnpm-lock.yaml, so a commit touching only it must not fail on "no target file"

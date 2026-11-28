@@ -1,9 +1,7 @@
 // Contract between the host runner (run.ts) and each `vitest/<framework>/hosts/<host>/host.ts`. A host's name and
-// framework come from that path.
+// framework come from that path. The app's files are not in host.ts: they are the `app/` folder next to it, with
+// `variants/<variant name>/` copied over it for that variant (adding or replacing files).
 import type { Page } from 'playwright';
-
-// File path relative to the host app directory -> file content
-export type Files = Record<string, string>;
 
 export interface BuildContext {
     appDir: string;
@@ -61,8 +59,6 @@ export interface BuildStep {
 
 export interface Variant {
     name: string;
-    // Added to, or replacing, the host's files
-    files?: Files;
     env?: Record<string, string>;
     // Added to, or replacing, the host's deps
     deps?: Record<string, string>;
@@ -87,7 +83,6 @@ export interface Host {
     deps: Record<string, string>;
     // Dependencies whose install scripts pnpm may run, added to the defaults
     allowBuilds?: Record<string, boolean>;
-    files: Files;
     // The first variant is the smoke run; `--full` runs all of them
     variants: Variant[];
     expectedFailures: ExpectedFailure[];

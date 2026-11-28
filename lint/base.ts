@@ -36,7 +36,8 @@ export const baseLint = {
         // D4; locale files keep their language tag (`zh_CN.ts`)
         'unicorn/filename-case': ['error', { case: 'kebabCase', ignore: ['^[a-z]{2,3}_([A-Z]{2}|\\d{3})\\.ts$'] }],
     },
-    ignorePatterns: ['**/*.d.ts'],
+    // Host fixture apps are written the way users write them, against dependencies installed only in their temp copy
+    ignorePatterns: ['**/*.d.ts', 'vitest/*/hosts/*/{app,variants}/**'],
 } satisfies OxlintConfig;
 
 // For TypeScript sources; a framework whose files embed TypeScript (Vue SFCs) applies them to its own extension

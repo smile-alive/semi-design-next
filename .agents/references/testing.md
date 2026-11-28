@@ -129,8 +129,8 @@
 ### 目录与运行
 
 - 运行器和共用断言在 `vitest/hosts/`：`run.ts`（运行器，不写框架名）、`types.ts`（`host.ts` 的类型）、`checks.ts`（共用断言）。
-- 每个宿主一个 `vitest/<框架>/hosts/<宿主>/host.ts`，默认导出 `Host`。宿主名取自路径，跨框架不能重名。现有宿主：`next-app`、`next-pages`、`react-router`、`react-vite`、`react-webpack`、`react-rspack`、`nuxt`、`vue-vite`、`vue-webpack`、`vue-rspack`、`solidstart`、`solid-vite`、`solid-webpack`、`solid-rspack`、`sveltekit`、`svelte-vite`。
-- 运行器先对全部可发布包（含已有 `dist` 的私有包）`pnpm pack` 一次。每个变体在仓库外的临时目录写入 `host.ts` 给出的文件，`package.json` 用 `file:` 指向 tarball，`pnpm-workspace.yaml` 的 overrides 把 Semi 包之间的依赖也指向 tarball，再 `pnpm install`。
+- 每个宿主一个目录 `vitest/<框架>/hosts/<宿主>/`：`host.ts` 默认导出 `Host`；`app/` 放基础应用的真实文件；`variants/<变体>/` 放该变体新增或替换的文件，目录名必须是已声明的变体名，没有差异的变体不建目录。宿主名取自路径，跨框架不能重名。现有宿主：`next-app`、`next-pages`、`react-router`、`react-vite`、`react-webpack`、`react-rspack`、`nuxt`、`vue-vite`、`vue-webpack`、`vue-rspack`、`solidstart`、`solid-vite`、`solid-webpack`、`solid-rspack`、`sveltekit`、`svelte-vite`。
+- 运行器先对全部可发布包（含已有 `dist` 的私有包）`pnpm pack` 一次。每个变体在仓库外的临时目录先复制 `app/`，再把 `variants/<变体>/` 覆盖上去，`package.json` 用 `file:` 指向 tarball，`pnpm-workspace.yaml` 的 overrides 把 Semi 包之间的依赖也指向 tarball，再 `pnpm install`。
 - 安装失败时：缺的是 Semi 包，报 FAIL；否则（registry、网络或 pnpm store）报「环境」，该变体的其余检查标 SKIP。
 - 宿主端口用空闲端口；浏览器用仓库已有的 Playwright Chromium，每个 `pnpm test:hosts` 进程同一时刻 1 个。每次运行用独立的临时目录和空闲端口，进程之间互不干扰，可以并行，但全机 Chromium 总数仍受上限约束。
 
@@ -138,16 +138,18 @@
 
 | 类型              | 字段与含义                                                                                                                                                                   |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Host`            | `deps`（固定版本的依赖，`@fibrae/semi-*` 写 `*`，由 tarball 替换）、`allowBuilds`、`files`（文件路径 -> 内容）、`variants`、`expectedFailures`；第一个变体是冒烟变体         |
-| `Variant`         | `name`、`files`、`env`、`deps`（与宿主的同名项合并，同名时覆盖）、`dev`、`build`、`prod`（`prod` 在 `build` 通过后才跑）                                                     |
+| `Host`            | `deps`（固定版本的依赖，`@fibrae/semi-*` 写 `*`，由 tarball 替换）、`allowBuilds`、`variants`、`expectedFailures`；第一个变体是冒烟变体                                      |
+| `Variant`         | `name`（同时是 `variants/` 下覆盖目录的名字）、`env`、`deps`（与宿主的同名项合并，同名时覆盖）、`dev`、`build`、`prod`（`prod` 在 `build` 通过后才跑）                       |
 | `ServerStep`      | `command`（`{port}` 替换为空闲端口，同时作为 `PORT` 环境变量传入；要传框架的严格端口开关，否则端口被占时服务器会悄悄换端口）、`pages`、`checks`                              |
 | `BuildStep`       | `command`、`checks`（检查构建产物）                                                                                                                                          |
 | `HostPage`        | `name`（检查 id 的一段）、`path`、`ready`（只在 hydration 后由 effect 或 mount 钩子加上的元素的选择器，检查在它出现后才开始，不会跑在未 hydration 的服务端标记上）、`checks` |
 | `ExpectedFailure` | `check`、`issue`、`evidence`，见下文                                                                                                                                         |
 
 - 检查 id 为 `<变体>/<dev|build|prod>[/<页面>][/<检查名>]`，运行前就能确定。页面检查依序跑在同一个已 hydration 的页面上，`idsStable()` 放在会打开弹层的检查之前；运行器给每个页面追加 `console`（控制台 error、pageerror、hydration 告警）。
-- 宿主配置只写用户文档里的写法（入门页与「样式方案搭配」页），不为夹具加额外配置；共用断言放 `checks.ts`，不在各 `host.ts` 里重复。
-- 新增宿主只加 `host.ts`，运行器按 `vitest/*/hosts/*/host.ts` 自动发现。
+- 宿主应用只写用户文档里的写法（入门页与「样式方案搭配」页），不为夹具加额外配置；共用断言放 `checks.ts`，不在各 `host.ts` 里重复。
+- 应用文件按用户项目的写法命名和导入，依赖只装在临时目录，所以 oxlint、ESLint 和 `tsconfig.node.json` 都排除 `app/` 与 `variants/`，`vp fmt` 照常格式化。编辑器经 `vitest/tsconfig.hosts.json`（`noCheck`）打开这些文件，只报语法错误，不报找不到模块。宿主不放自己的 `tsconfig.json`，否则编辑器改用它而报找不到模块；next-pages 由 Next 在临时目录生成默认配置，构建照常做类型检查。Svelte 扩展会加载宿主的 `vite.config.ts` 读取 Svelte 选项，插件只装在临时目录，所以 svelte-vite 的 `.svelte` 文件首行报 `Error in vite.config`，不影响其余诊断。
+- 变体的文件是完整文件，只差一行也整份复制，不写模板或占位符。
+- 新增宿主加 `host.ts` 和 `app/`，运行器按 `vitest/*/hosts/*/host.ts` 自动发现。
 
 ### 预期失败清单
 

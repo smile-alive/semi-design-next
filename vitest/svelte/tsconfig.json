@@ -1,0 +1,6 @@
+{
+    "files": [],
+    // The Svelte language server takes the nearest tsconfig.json and follows only its references, never the ancestor
+    // configs, so without this list .svelte files here would land in vitest/tsconfig.json, which has none of them
+    "references": [{ "path": "./tsconfig.svelte.json" }, { "path": "./tsconfig.svelte.browser.json" }, { "path": "../tsconfig.hosts.json" }]
+}

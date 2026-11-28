@@ -1,0 +1,13 @@
+{
+    // Host fixture apps import dependencies installed only in their temp copy (vitest/hosts/run.ts), so the editor gets
+    // syntax and the imports it can resolve, but no type errors
+    "compilerOptions": {
+        "noCheck": true,
+        "noEmit": true,
+        "allowJs": true,
+        "jsx": "preserve",
+        "module": "preserve",
+        "target": "esnext"
+    },
+    "include": ["*/hosts/*/app/**/*", "*/hosts/*/variants/**/*"]
+}

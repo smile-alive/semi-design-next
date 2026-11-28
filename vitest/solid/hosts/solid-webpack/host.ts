@@ -16,24 +16,6 @@ function server(command: string[], prefixCls: string): ServerStep {
     return { command, pages: [page(prefixCls)] };
 }
 
-// `semiOptions` is the plugin's constructor argument; without it the config is the plugin-less setup with a CSS rule
-function webpackConfig(semiOptions?: string) {
-    const withPlugin = semiOptions != null;
-    return `${withPlugin ? "import SemiWebpackPlugin from '@fibrae/semi-webpack-plugin';\n" : ''}import HtmlWebpackPlugin from 'html-webpack-plugin';
-
-export default {
-    entry: './src/index.jsx',
-    resolve: { extensions: ['.jsx', '.js'] },
-    module: {
-        rules: [
-            { test: /\\.jsx$/, exclude: /node_modules/, loader: 'babel-loader', options: { presets: ['babel-preset-solid'] } },${withPlugin ? '' : "\n            { test: /\\.css$/, use: ['style-loader', 'css-loader'] },"}
-        ],
-    },
-    plugins: [new HtmlWebpackPlugin({ template: './index.html' })${withPlugin ? `, new SemiWebpackPlugin(${semiOptions})` : ''}],
-};
-`;
-}
-
 function steps(prefixCls = 'semi') {
     return {
         // webpack-dev-server exits when an explicit port is taken; only `port: 'auto'` moves on
@@ -47,6 +29,7 @@ function steps(prefixCls = 'semi') {
 export default {
     deps: {
         '@babel/core': '7.29.0',
+        '@babel/preset-typescript': '7.29.16',
         '@fibrae/semi-ui-solid': '*',
         '@fibrae/semi-webpack-plugin': '*',
         'babel-loader': '10.1.1',
@@ -60,47 +43,9 @@ export default {
         'webpack-cli': '7.2.3',
         'webpack-dev-server': '6.1.0',
     },
-    files: {
-        'index.html': `<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-    </head>
-    <body>
-        <div id="root"></div>
-    </body>
-</html>
-`,
-        'webpack.config.mjs': webpackConfig(),
-        'src/index.jsx': `import { createSignal, onMount } from 'solid-js';
-import { render } from 'solid-js/web';
-import { Button, Modal } from '@fibrae/semi-ui-solid';
-
-function App() {
-    const [visible, setVisible] = createSignal(false);
-    onMount(() => document.body.setAttribute('data-hydrated', ''));
-    return (
-        <main>
-            <Button id="btn-primary" theme="solid" type="primary">
-                Primary
-            </Button>
-            <Button id="open-modal" onClick={() => setVisible(true)}>
-                Open Modal
-            </Button>
-            <Modal title="ModalTitle" visible={visible()} onCancel={() => setVisible(false)} onOk={() => setVisible(false)}>
-                ModalBody
-            </Modal>
-        </main>
-    );
-}
-
-render(() => <App />, document.getElementById('root'));
-`,
-    },
     variants: [
         { name: 'default', ...steps() },
-        { name: 'prefix', files: { 'webpack.config.mjs': webpackConfig("{ prefixCls: 'my' }") }, ...steps('my') },
+        { name: 'prefix', ...steps('my') },
     ],
     expectedFailures: [],
 } satisfies Host;
