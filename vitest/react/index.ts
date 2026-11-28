@@ -8,7 +8,7 @@ function browserProject(): TestProjectInlineConfiguration {
         css: browserStyles,
         oxc: { jsx: { runtime: 'automatic' } },
         plugins: [semiInlineJsonWorker],
-        test: { ...browserBase(), name: 'react-browser', include: testFiles('react', true), setupFiles: ['./vitest/react/react.setup.ts', './vitest/browser.setup.ts'] },
+        test: { ...browserBase(), name: 'react-browser', include: testFiles('react', 'browser'), setupFiles: ['./vitest/react/react.setup.ts', './vitest/browser.setup.ts'] },
     };
 }
 
@@ -18,7 +18,7 @@ export const react: TestFramework = {
             extends: true,
             oxc: { jsx: { runtime: 'automatic' } },
             plugins: [semiStubStyles],
-            test: { ...jsdomBase, name: 'react', include: testFiles('react', false), setupFiles: ['./vitest/react/react.setup.ts', './vitest/vitest.setup.ts'] },
+            test: { ...jsdomBase, name: 'react', include: testFiles('react', 'unit'), setupFiles: ['./vitest/react/react.setup.ts', './vitest/vitest.setup.ts'] },
         },
         {
             extends: true,

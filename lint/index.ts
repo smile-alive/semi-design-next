@@ -11,7 +11,7 @@ import { vue } from './vue/index.ts';
 export const frameworks: FrameworkLint[] = [react, vue, solid, svelte];
 
 // oxlint ignores override rules of plugins enabled neither at top level nor in the override, so an exemption lists them
-function exemptionOverride({ files, off }: Exemption, framework?: FrameworkLint): OxlintOverride {
+function exemptionOverride({ files, off = [] }: Exemption, framework?: FrameworkLint): OxlintOverride {
     const plugins = [...new Set(framework?.overrides.flatMap((override) => override.plugins ?? []))];
     return {
         files,

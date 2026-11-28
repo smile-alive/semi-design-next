@@ -19,7 +19,7 @@ function browserProject(): TestProjectInlineConfiguration {
         css: browserStyles,
         oxc: { jsx: 'preserve' },
         plugins: [solidPlugin(solidOptions), semiInlineJsonWorker],
-        test: { ...browserBase(), name: 'solid-browser', include: testFiles('solid', true), exclude: ['**/node_modules/**', hydrationFiles], setupFiles: ['./vitest/browser.setup.ts', './vitest/solid/solid.setup.ts'] },
+        test: { ...browserBase(), name: 'solid-browser', include: testFiles('solid', 'browser'), exclude: ['**/node_modules/**', hydrationFiles], setupFiles: ['./vitest/browser.setup.ts', './vitest/solid/solid.setup.ts'] },
     };
 }
 
@@ -31,7 +31,7 @@ export const solid: TestFramework = {
             oxc: { jsx: 'preserve' },
             // The plugin also sets jsdom and inlines solid-js so Node does not load its server build
             plugins: [solidPlugin(solidOptions), semiStubStyles],
-            test: { ...jsdomBase, name: 'solid', include: testFiles('solid', false), setupFiles: ['./vitest/vitest.setup.ts', './vitest/solid/solid.setup.ts'] },
+            test: { ...jsdomBase, name: 'solid', include: testFiles('solid', 'unit'), setupFiles: ['./vitest/vitest.setup.ts', './vitest/solid/solid.setup.ts'] },
         },
         {
             extends: true,

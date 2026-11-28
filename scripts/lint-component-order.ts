@@ -350,7 +350,12 @@ function componentEdits(file: string, source: string, calls: Calls) {
 }
 
 /** What `--fix` writes for a file of capitalised component functions */
-export const fixComponents = (file: string, source: string, calls: Calls) => applyEdits(source, componentEdits(file, source, calls));
+export function fixComponents(file: string, source: string, calls: Calls) {
+    const known = problems.length;
+    const edits = componentEdits(file, source, calls);
+    if (problems.length > known) throw new Error(problems[known]);
+    return applyEdits(source, edits);
+}
 
 function components(files: string[], calls: Calls) {
     for (const file of files) {

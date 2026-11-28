@@ -9,7 +9,7 @@ function browserProject(): TestProjectInlineConfiguration {
         css: browserStyles,
         oxc: { jsx: { runtime: 'automatic' } },
         plugins: [vuePlugin(), semiInlineJsonWorker],
-        test: { ...browserBase(), name: 'vue-browser', include: testFiles('vue', true), setupFiles: ['./vitest/browser.setup.ts', './vitest/vue/vue.setup.ts'] },
+        test: { ...browserBase(), name: 'vue-browser', include: testFiles('vue', 'browser'), setupFiles: ['./vitest/browser.setup.ts', './vitest/vue/vue.setup.ts'] },
     };
 }
 
@@ -20,7 +20,7 @@ export const vue: TestFramework = {
             // The Vue tsconfig's `jsx: preserve` would make Oxc leave .tsx JSX untransformed
             oxc: { jsx: { runtime: 'automatic' } },
             plugins: [vuePlugin(), semiStubStyles],
-            test: { ...jsdomBase, name: 'vue', include: testFiles('vue', false), setupFiles: ['./vitest/vitest.setup.ts', './vitest/vue/vue.setup.ts', './vitest/vue/vue.jsdom.setup.ts'] },
+            test: { ...jsdomBase, name: 'vue', include: testFiles('vue', 'unit'), setupFiles: ['./vitest/vitest.setup.ts', './vitest/vue/vue.setup.ts', './vitest/vue/vue.jsdom.setup.ts'] },
         },
         {
             extends: true,

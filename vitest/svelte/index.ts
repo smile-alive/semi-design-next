@@ -11,7 +11,7 @@ function browserProject(): TestProjectInlineConfiguration {
         // pre-bundled, @dnd-kit/svelte would bring its own copy of the svelte runtime and its effects would be orphaned;
         // @dnd-kit/dom is excluded with it so both load the same @preact/signals-core, otherwise DragOverlay never sees the drag source
         optimizeDeps: { exclude: ['@dnd-kit/svelte', '@dnd-kit/dom'] },
-        test: { ...browserBase(), name: 'svelte-browser', include: testFiles('svelte', true), exclude: ['**/node_modules/**', '**/*.hydration.browser.test.*'], setupFiles: ['./vitest/browser.setup.ts', './vitest/svelte/svelte.setup.ts'] },
+        test: { ...browserBase(), name: 'svelte-browser', include: testFiles('svelte', 'browser'), exclude: ['**/node_modules/**', '**/*.hydration.browser.test.*'], setupFiles: ['./vitest/browser.setup.ts', './vitest/svelte/svelte.setup.ts'] },
     };
 }
 
@@ -22,7 +22,7 @@ export const svelte: TestFramework = {
             plugins: [sveltePlugin(), semiStubStyles],
             // Without the browser condition Node resolves svelte's server build, where mount() throws
             resolve: { conditions: ['browser'] },
-            test: { ...jsdomBase, name: 'svelte', server: { deps: { inline: [/@dnd-kit\/svelte/] } }, include: [...testFiles('svelte', false), 'packages/semi-*-svelte/**/__tests__/**/*.test.ts'], setupFiles: ['./vitest/vitest.setup.ts', './vitest/svelte/svelte.setup.ts'] },
+            test: { ...jsdomBase, name: 'svelte', server: { deps: { inline: [/@dnd-kit\/svelte/] } }, include: testFiles('svelte', 'unit'), setupFiles: ['./vitest/vitest.setup.ts', './vitest/svelte/svelte.setup.ts'] },
         },
         {
             extends: true,
