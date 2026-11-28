@@ -1,20 +1,18 @@
 import tsParser from '@typescript-eslint/parser';
 import type { Linter } from 'eslint';
 import svelte from 'eslint-plugin-svelte';
+import { defineConfig } from 'eslint/config';
 import { templateTernary } from '../template-ternary.ts';
 import { svelteExemptions } from './exemptions.ts';
 
 // .svelte templates, which oxlint cannot parse; `overlappingRules` turns off what oxlint checks in the script.
 // Template accessibility is svelte-check's job: eslint-plugin-svelte has no a11y rules
 export function svelteEslint(overlappingRules: Linter.Config[]): Linter.Config[] {
-    return [
-        ...svelte.configs['flat/recommended'].map((config) => ({ ...config, files: ['**/*.svelte'] })),
-        ...overlappingRules.map((config) => ({
-            ...config,
-            files: config.files ? config.files.map((pattern) => ['**/*.svelte', ...[pattern].flat()]) : ['**/*.svelte'],
-        })),
+    return defineConfig(
         {
             files: ['**/*.svelte'],
+            // `extends` intersects each extension's files with the base files
+            extends: [svelte.configs['flat/recommended'], overlappingRules],
             languageOptions: { parserOptions: { parser: tsParser } },
             plugins: { semi: { rules: { 'template-ternary': templateTernary } } },
             rules: {
@@ -28,9 +26,9 @@ export function svelteEslint(overlappingRules: Linter.Config[]): Linter.Config[]
                 'svelte/sort-attributes': ['error', { order: ['this', 'lang', { match: ['!this', '!/^on[a-z]/u'], sort: 'alphabetical' }, { match: ['/^on[a-z]/u'], sort: 'alphabetical' }] }],
             },
         },
-        ...svelteExemptions.map(({ files, templateOff = [] }) => ({
+        svelteExemptions.map(({ files, templateOff = [] }) => ({
             files: files.map((file) => ['**/*.svelte', file]),
             rules: Object.fromEntries(templateOff.map((rule) => [rule, 'off' as const])),
-        })),
-    ];
+        }))
+    );
 }

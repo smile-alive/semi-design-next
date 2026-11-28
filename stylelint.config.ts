@@ -51,8 +51,8 @@ export default {
             files: ['packages/shared/semi-foundation/src/components/*/*.scss', 'packages/shared/semi-foundation/src/!(components)/*.scss', 'packages/shared/semi-ai-foundation/src/components/*/*.scss'],
             rules: {
                 'property-disallowed-list': [/^(margin|padding|border)-(left|right)(-|$)/, /^border-(top|bottom)-(left|right)-radius$/, /^(left|right)$/],
+                'value-keyword-layout-mappings': 'flow-relative',
                 'declaration-property-value-disallowed-list': {
-                    '/^(text-align|float|clear)$/': [/^(left|right)$/],
                     // Four values set left and right separately; use the -block and -inline longhands
                     '/^(margin|padding|inset|border-width|border-style|border-color)$/': [/^\S+\s+\S+\s+\S+\s+\S+$/],
                     // Two or more radii pin corners to physical sides (a math expression like `$h * 0.5` is one value)

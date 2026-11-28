@@ -1,22 +1,19 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite-plus';
-import { semiPackStyles, semiUiBundles, semiVueEntryFileNames, semiVueInputOptions } from '../../vite.semi.ts';
+import { semiBrowserPack, semiPackStyles, semiUiBundles, semiVueEntryFileNames, semiVueInputOptions } from '../../vite.semi.ts';
 
 const notShipped = ['**/__tests__/**'];
 
 export default defineConfig({
     pack: {
+        ...semiBrowserPack,
         entry: ['src/**/*.{ts,tsx,vue}', '!**/*.d.ts', ...notShipped.map((glob) => `!src/${glob}`)],
-        unbundle: true,
-        platform: 'browser',
-        define: { 'process.env.NODE_ENV': 'process.env.NODE_ENV' },
         inputOptions: semiVueInputOptions,
         outputOptions: { entryFileNames: semiVueEntryFileNames },
-        outDir: 'dist',
         dts: { vue: true },
         // tsdown never calls configResolved, so production mode must be explicit. Comments are dropped because a comment
         // beside the root element makes a Fragment root, and the production runtime discards fallthrough attrs on those.
-        plugins: [vue({ isProduction: true, template: { compilerOptions: { comments: false } } }), semiPackStyles(fileURLToPath(new URL('src', import.meta.url)), { ignore: notShipped, bundles: semiUiBundles })],
+        plugins: [vue({ isProduction: true, template: { compilerOptions: { comments: false } } }), semiPackStyles(path.join(import.meta.dirname, 'src'), { ignore: notShipped, bundles: semiUiBundles })],
     },
 });

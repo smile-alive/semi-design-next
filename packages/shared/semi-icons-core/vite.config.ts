@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { defineConfig } from 'vite-plus';
 import { semiPackStyles } from '../../../vite.semi.ts';
 
@@ -8,10 +8,9 @@ export default defineConfig({
         // one module per icon or illustration, so importing one loads only its data
         unbundle: true,
         platform: 'neutral',
-        outDir: 'dist',
         dts: true,
         plugins: [
-            semiPackStyles(fileURLToPath(new URL('./src', import.meta.url)), {
+            semiPackStyles(path.join(import.meta.dirname, 'src'), {
                 sourceOnly: ['styles/variables.scss'],
             }),
         ],

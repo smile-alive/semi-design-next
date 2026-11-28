@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import solid from 'unplugin-solid/rolldown';
 import { defineConfig } from 'vite-plus';
 import { semiSolidPack } from '../../vite.semi.solid.ts';
@@ -9,8 +9,7 @@ export default defineConfig({
         entry: ['src/index.ts', 'src/lab/index.ts', 'src/illustrations/index.ts', 'src/components/create-icon.tsx'],
         unbundle: true,
         platform: 'browser',
-        outDir: 'dist',
         dts: true,
-        plugins: [solid(), semiPackStyles(fileURLToPath(new URL('./src', import.meta.url)))],
+        plugins: [solid(), semiPackStyles(path.join(import.meta.dirname, 'src'))],
     }),
 });

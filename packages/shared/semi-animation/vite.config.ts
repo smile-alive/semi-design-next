@@ -1,4 +1,4 @@
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import { defineConfig } from 'vite-plus';
 import { semiPackStyles } from '../../../vite.semi.ts';
 
@@ -7,8 +7,7 @@ export default defineConfig({
         entry: ['index.ts'],
         unbundle: true,
         platform: 'browser',
-        outDir: 'dist',
         dts: true,
-        plugins: [semiPackStyles(fileURLToPath(new URL('./src', import.meta.url)))],
+        plugins: [semiPackStyles(path.join(import.meta.dirname, 'src'))],
     },
 });
