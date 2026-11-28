@@ -85,6 +85,6 @@ In `vite dev`, class names are still `semi-*`, or dev still injects component CS
 ## Development
 
 - `pnpm --filter @fibrae/semi-vite-plugin build`: builds `dist/index.mjs` with `vp pack`.
-- `pnpm --filter @fibrae/semi-vite-plugin test`: builds first, then uses `test/run.ts` to run fixture builds against the `dist` output (`entry`, `omit-entry`, `vue-entry`, `ai-entry` and `solid-entry`). It checks each environment's `noExternal` and Solid's `optimizeDeps.include` with `resolveConfig`, and the CSS imports in pre-bundling with a dev server.
+- `vp test run --project plugins packages/plugins/semi-vite` (from the repository root, after `vp run --filter './packages/plugins/**' build`): uses `__tests__/vite.test.ts` to run fixture builds against the `dist` output (`entry`, `omit-entry`, `vue-entry`, `ai-entry` and `solid-entry`). It checks each environment's `noExternal` and Solid's `optimizeDeps.include` with `resolveConfig`, and the CSS imports in pre-bundling with a dev server.
 
 For general commands, see [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令) at the repository root.

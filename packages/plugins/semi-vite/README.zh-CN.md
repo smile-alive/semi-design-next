@@ -85,6 +85,6 @@ SolidStart 选整包样式，是因为它的 dev 服务端默认不收集 `node_
 ## 开发
 
 - `pnpm --filter @fibrae/semi-vite-plugin build`：`vp pack` 构建 `dist/index.mjs`。
-- `pnpm --filter @fibrae/semi-vite-plugin test`：先构建，再用 `test/run.ts` 以 `dist` 产物跑 fixture 构建（`entry`、`omit-entry`、`vue-entry`、`ai-entry`、`solid-entry`），并用 `resolveConfig` 检查各环境的 `noExternal` 与 Solid 的 `optimizeDeps.include`，用 dev server 检查预构建中的 CSS 导入。
+- `vp test run --project plugins packages/plugins/semi-vite`（在仓库根目录运行，先执行 `vp run --filter './packages/plugins/**' build`）：用 `__tests__/vite.test.ts` 以 `dist` 产物跑 fixture 构建（`entry`、`omit-entry`、`vue-entry`、`ai-entry`、`solid-entry`），并用 `resolveConfig` 检查各环境的 `noExternal` 与 Solid 的 `optimizeDeps.include`，用 dev server 检查预构建中的 CSS 导入。
 
 通用命令见根目录 [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令)。

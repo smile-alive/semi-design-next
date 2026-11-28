@@ -18,7 +18,7 @@ export const exemptions: Exemption[] = [
     },
     // Bundler plugin tests build entries that import both React and Vue packages
     {
-        files: ['packages/plugins/{semi-vite,semi-rspack,semi-webpack}/test/fixture/**'],
+        files: ['packages/plugins/{semi-vite,semi-rspack,semi-webpack}/__tests__/fixture/**'],
         off: ['no-restricted-imports'],
     },
     // Registers the Astro integration of each demo framework

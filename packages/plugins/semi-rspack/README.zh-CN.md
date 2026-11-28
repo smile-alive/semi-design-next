@@ -64,6 +64,6 @@ export default {
 loader 通过 `src/constants.ts` 以文件路径引用，所以 `vp pack` 以 `unbundle` 方式把 `src/index.ts` 与 `src/loaders/*.ts` 分别产出。
 
 - `pnpm --filter @fibrae/semi-rspack-plugin build`：构建。
-- `pnpm --filter @fibrae/semi-rspack-plugin test`：先构建，再用 `test/run.ts` 以 `dist` 产物跑 fixture 构建（`entry`、`omit-entry`、`vue-entry`、`ai-entry`）。
+- `vp test run --project plugins packages/plugins/semi-rspack`（在仓库根目录运行，先执行 `vp run --filter './packages/plugins/**' build`）：用 `__tests__/rspack.test.ts` 以 `dist` 产物跑 fixture 构建（`entry`、`omit-entry`、`vue-entry`、`ai-entry`）。
 
 通用命令见根目录 [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令)。

@@ -67,6 +67,6 @@ Hosts that reference loaders by path (such as `turbopack.rules` in Next.js) get 
 webpack loads loaders by file path, so `vp pack` emits each source file as a separate `dist` file in `unbundle` mode.
 
 - `pnpm --filter @fibrae/semi-webpack-plugin build`: builds.
-- `pnpm --filter @fibrae/semi-webpack-plugin test`: builds first, then uses `test/run.ts` to run fixture builds against the `dist` output (`entry`, `vue-entry` and `ai-entry`).
+- `vp test run --project plugins packages/plugins/semi-webpack` (from the repository root, after `vp run --filter './packages/plugins/**' build`): uses `__tests__/webpack.test.ts` to run fixture builds against the `dist` output (`entry`, `vue-entry` and `ai-entry`).
 
 For general commands, see [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令) at the repository root.

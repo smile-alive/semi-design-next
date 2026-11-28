@@ -67,6 +67,6 @@ export default {
 webpack 按文件路径加载 loader，所以 `vp pack` 以 `unbundle` 方式把每个源文件产出为独立的 `dist` 文件。
 
 - `pnpm --filter @fibrae/semi-webpack-plugin build`：构建。
-- `pnpm --filter @fibrae/semi-webpack-plugin test`：先构建，再用 `test/run.ts` 以 `dist` 产物跑 fixture 构建（`entry`、`vue-entry`、`ai-entry`）。
+- `vp test run --project plugins packages/plugins/semi-webpack`（在仓库根目录运行，先执行 `vp run --filter './packages/plugins/**' build`）：用 `__tests__/webpack.test.ts` 以 `dist` 产物跑 fixture 构建（`entry`、`vue-entry`、`ai-entry`）。
 
 通用命令见根目录 [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令)。

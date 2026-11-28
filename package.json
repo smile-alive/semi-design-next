@@ -34,7 +34,7 @@
         "test:browser": "VITEST_CHROMIUM_GC_FORCE=1 VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB=1000000 vp test run --project '*-browser'",
         "test:coverage": "VITEST_CHROMIUM_GC_FORCE=1 VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB=1000000 vp test run --silent --coverage --testTimeout=15000 --project '!*-ssr' --project '!*-hydration-browser'",
         "test:ssr": "VITEST_CHROMIUM_GC_FORCE=1 VITEST_CHROMIUM_GC_DISK_THRESHOLD_GB=1000000 vp test run --silent --project '*-ssr' --project '*-hydration-browser'",
-        "test:plugins": "vp run --filter './packages/**' test",
+        "test:plugins": "vp test run --project plugins",
         "check:changed": "node scripts/check-changed.ts",
         "check": "pnpm lint && pnpm format:check && pnpm test",
         "check:full": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm --filter semi-website gen:api:check && pnpm test:coverage && pnpm test:ssr && pnpm test:packed && pnpm size && pnpm test:plugins",

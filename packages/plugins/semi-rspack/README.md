@@ -64,6 +64,6 @@ The rule constructors `applySemiRules`, `createSourceSuffixLoaderRule`, `createT
 Loaders are referenced by file path through `src/constants.ts`, so `vp pack` emits `src/index.ts` and `src/loaders/*.ts` separately in `unbundle` mode.
 
 - `pnpm --filter @fibrae/semi-rspack-plugin build`: builds.
-- `pnpm --filter @fibrae/semi-rspack-plugin test`: builds first, then uses `test/run.ts` to run fixture builds against the `dist` output (`entry`, `omit-entry`, `vue-entry` and `ai-entry`).
+- `vp test run --project plugins packages/plugins/semi-rspack` (from the repository root, after `vp run --filter './packages/plugins/**' build`): uses `__tests__/rspack.test.ts` to run fixture builds against the `dist` output (`entry`, `omit-entry`, `vue-entry` and `ai-entry`).
 
 For general commands, see [CONTRIBUTING.md](../../../CONTRIBUTING.md#常用命令) at the repository root.
