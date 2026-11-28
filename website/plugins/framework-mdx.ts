@@ -4,7 +4,7 @@ import path from 'node:path';
 import { parseFrontmatter } from '@astrojs/markdown-remark';
 import type { Plugin } from 'vite';
 import { locales } from '../src/i18n/locales.ts';
-import { availableFrameworks, frameworks, validateFrameworkLocales } from '../src/lib/frameworks.ts';
+import { availableFrameworks, demoGlob, frameworks, validateFrameworkLocales } from '../src/lib/frameworks.ts';
 
 // React pages compile through the content collection; every other framework compiles each page once more
 const others = frameworks.filter((framework) => framework !== 'react');
@@ -41,7 +41,7 @@ export default function frameworkMdx(): Plugin {
                     const directory = path.dirname(source);
                     this.addWatchFile(source);
                     this.addWatchFile(directory);
-                    const demos = [...globSync('demos/*.{react.tsx,vue,solid.tsx,svelte}', { cwd: directory })];
+                    const demos = globSync(demoGlob, { cwd: directory });
                     const data = parseFrontmatter(await fs.readFile(source, 'utf8')).frontmatter;
                     const enabled = availableFrameworks(demos, data.frameworks, file);
                     const key = file.slice('content/'.length, -'.mdx'.length);

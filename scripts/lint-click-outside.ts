@@ -21,26 +21,30 @@ const customTrigger = /trigger(=["']custom["']|=\{["']custom["']\}|:\s*["']custo
 const clickOutside = /\buseClickOutside\(/;
 const componentExtension = /\.(tsx|vue|svelte)$/;
 
-const files = gitFiles('packages/semi-*-*/src/components/**').filter((file) => componentExtension.test(file) && !file.includes('/__tests__/'));
-
 const componentOf = (file: string) => file.replace(/^packages\/[^/]+\/src\/components\//, '').replace(componentExtension, '');
 
-const offenders = files.filter((file) => {
-    const source = fs.readFileSync(file, 'utf8');
-    return customTrigger.test(source) && clickOutside.test(source);
-});
-
 const exceptionOf = (component: string) => exceptions.find((entry) => entry.component === component);
-const unlisted = offenders.filter((file) => !exceptionOf(componentOf(file)));
-const used = new Set(offenders.map((file) => exceptionOf(componentOf(file))));
-const stale = exceptions.filter((entry) => !used.has(entry));
 
-const messages = [
-    ...unlisted.map((file) => `${file}: a trigger="custom" popup reports clicks outside through onClickOutSide; drop the own useClickOutside, or list the component in scripts/lint-click-outside.ts with the reason its inside region differs`),
-    ...stale.map(({ component }) => `scripts/lint-click-outside.ts: the exception for ${component} matches no file any more; delete it`),
-];
+function main() {
+    const files = gitFiles('packages/semi-*-*/src/components/**').filter((file) => componentExtension.test(file) && !file.includes('/__tests__/'));
+    const offenders = files.filter((file) => {
+        const source = fs.readFileSync(file, 'utf8');
+        return customTrigger.test(source) && clickOutside.test(source);
+    });
 
-if (messages.length) {
-    console.error(messages.join('\n'));
-    process.exit(1);
+    const unlisted = offenders.filter((file) => !exceptionOf(componentOf(file)));
+    const used = new Set(offenders.map((file) => exceptionOf(componentOf(file))));
+    const stale = exceptions.filter((entry) => !used.has(entry));
+
+    const messages = [
+        ...unlisted.map((file) => `${file}: a trigger="custom" popup reports clicks outside through onClickOutSide; drop the own useClickOutside, or list the component in scripts/lint-click-outside.ts with the reason its inside region differs`),
+        ...stale.map(({ component }) => `scripts/lint-click-outside.ts: the exception for ${component} matches no file any more; delete it`),
+    ];
+
+    if (messages.length) {
+        console.error(messages.join('\n'));
+        process.exitCode = 1;
+    }
 }
+
+if (import.meta.main) main();

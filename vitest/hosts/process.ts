@@ -2,8 +2,10 @@
 // with it; killAll ends every group still alive when the runner exits.
 import assert from 'node:assert';
 import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import net from 'node:net';
+import { setTimeout } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import type { ServerStep } from './types.ts';
 
@@ -36,9 +38,10 @@ function signalGroup(pid: number, signal: NodeJS.Signals) {
     }
 }
 
-function start(command: string[], cwd: string, env: NodeJS.ProcessEnv, log: string): Spawned {
+function start(command: string[], cwd: string, env: NodeJS.ProcessEnv, log: string, signal?: AbortSignal): Spawned {
     const fd = fs.openSync(log, 'a');
-    const child = spawn(command[0], command.slice(1), { cwd, env, detached: true, stdio: ['ignore', fd, fd] });
+    // An abort kills only the leader (and surfaces as an 'error' event, resolved below as null); callers sweep the group after
+    const child = spawn(command[0], command.slice(1), { cwd, env, detached: true, stdio: ['ignore', fd, fd], signal, killSignal: 'SIGKILL' });
     fs.closeSync(fd);
     assert.ok(child.pid != null, `cannot spawn ${command[0]}`);
     const { pid } = child;
@@ -52,7 +55,7 @@ function start(command: string[], cwd: string, env: NodeJS.ProcessEnv, log: stri
 
 async function stop({ pid, exited }: Spawned) {
     signalGroup(pid, 'SIGTERM');
-    await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 10_000))]);
+    await Promise.race([exited, setTimeout(10_000)]);
     // Members that outlive the leader still share its group id
     signalGroup(pid, 'SIGKILL');
     groups.delete(pid);
@@ -60,30 +63,23 @@ async function stop({ pid, exited }: Spawned) {
 
 // Runs a command to completion; throws on a timeout or a non-zero exit
 export async function exec(command: string[], cwd: string, env: NodeJS.ProcessEnv, log: string) {
-    const spawned = start(command, cwd, env, log);
-    let timedOut = false;
-    const timer = setTimeout(() => {
-        timedOut = true;
-        signalGroup(spawned.pid, 'SIGKILL');
-    }, COMMAND_TIMEOUT);
+    const timeout = AbortSignal.timeout(COMMAND_TIMEOUT);
+    const spawned = start(command, cwd, env, log, timeout);
     const code = await spawned.exited;
-    clearTimeout(timer);
-    // Leftover members of the group, such as a build's worker pool
+    // Leftover members of the group: a build's worker pool, or everything a timed-out leader left behind
     signalGroup(spawned.pid, 'SIGKILL');
     groups.delete(spawned.pid);
-    assert.ok(!timedOut, `${command.join(' ')} timed out after ${COMMAND_TIMEOUT / 60_000} min`);
+    assert.ok(!timeout.aborted, `${command.join(' ')} timed out after ${COMMAND_TIMEOUT / 60_000} min`);
     assert.equal(code, 0, `${command.join(' ')} exited with ${code}`);
 }
 
-function freePort() {
-    return new Promise<number>((resolve, reject) => {
-        const server = net.createServer();
-        server.on('error', reject);
-        server.listen(0, () => {
-            const { port } = server.address() as net.AddressInfo;
-            server.close(() => resolve(port));
-        });
-    });
+async function freePort() {
+    const server = net.createServer().listen(0);
+    await once(server, 'listening');
+    const { port } = server.address() as net.AddressInfo;
+    server.close();
+    await once(server, 'close');
+    return port;
 }
 
 // Process group ids of the processes listening on the port. shortcut: lsof lists only this user's processes, so another
@@ -158,6 +154,6 @@ async function serveOn(port: number, step: ServerStep, cwd: string, env: NodeJS.
             await stop(server);
             throw new Error(exit === undefined ? `not ready after ${READY_TIMEOUT / 1000}s` : `exited with ${exit} before serving`);
         }
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await setTimeout(500);
     }
 }

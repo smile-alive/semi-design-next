@@ -6,6 +6,7 @@
 // FAIL means a function was left uncompiled, or its output calls a hook only on a memo cache miss.
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { groupBy } from 'es-toolkit';
 import { transformSync } from 'oxc-transform-react';
 import ts from 'typescript';
@@ -102,8 +103,11 @@ function defaultFiles() {
 }
 
 function diagnosticsOf(errors: ReturnType<typeof transformSync>['errors'], source: string) {
+    const bytes = Buffer.from(source);
     return errors.map((error) => {
-        const start = error.labels?.[0]?.start;
+        // Oxc label offsets are UTF-8 bytes; the rest of this file indexes UTF-16 strings
+        const byteStart = error.labels?.[0]?.start;
+        const start = byteStart === undefined ? undefined : bytes.subarray(0, byteStart).toString('utf8').length;
         const line = start === undefined ? '?' : source.slice(0, start).split('\n').length;
         return { start, text: `[${error.severity}] line ${line}: ${error.message}` };
     });
@@ -156,7 +160,10 @@ function report(file: string) {
     return failed;
 }
 
-const args = process.argv.slice(2);
-const files = args.length ? args.map((arg) => path.resolve(arg)) : defaultFiles();
-const failedCount = files.filter(report).length;
-process.exit(failedCount ? 1 : 0);
+function main() {
+    const { positionals } = parseArgs({ allowPositionals: true });
+    const files = positionals.length ? positionals.map((arg) => path.resolve(arg)) : defaultFiles();
+    process.exitCode = files.filter(report).length ? 1 : 0;
+}
+
+if (import.meta.main) main();

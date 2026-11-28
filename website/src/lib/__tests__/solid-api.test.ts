@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import path from 'node:path';
 import { extractApis, renderApi, type ApiDescription, type SolidApi } from '#scripts/gen-solid-api.ts';
 import { describe, expect, it } from 'vite-plus/test';
 
@@ -11,7 +11,7 @@ const description: ApiDescription = { source: 'example.tsx', props: { value: tex
 
 describe('Solid API 生成', () => {
     it('只提取自有属性、defaultProps 的默认值与 ref 元素上的方法', () => {
-        const [extracted] = extractApis([resolve('website/src/lib/__tests__/fixtures/solid-api/example.solid.ts')]);
+        const [extracted] = extractApis([path.resolve('website/src/lib/__tests__/fixtures/solid-api/example.solid.ts')]);
         expect(extracted.props).toEqual([
             { name: 'label', type: 'string', optional: true, default: '"名称"' },
             { name: 'onChange', type: '(value: string) => void', optional: false, default: undefined },
@@ -25,7 +25,7 @@ describe('Solid API 生成', () => {
     });
 
     it('#导出名读取具名导出，默认值取自它传给 mergeProps 的对象', () => {
-        const [extracted] = extractApis([`${resolve('website/src/lib/__tests__/fixtures/solid-api/example.solid.ts')}#ExampleItem`]);
+        const [extracted] = extractApis([`${path.resolve('website/src/lib/__tests__/fixtures/solid-api/example.solid.ts')}#ExampleItem`]);
         expect(extracted).toEqual({
             props: [
                 { name: 'editable', type: 'boolean', optional: true, default: 'true' },
@@ -36,7 +36,7 @@ describe('Solid API 生成', () => {
     });
 
     it('联合形状列出各模式的自有成员，联合成员按固定顺序打印，默认值求值为字面量', () => {
-        const [extracted] = extractApis([`${resolve('website/src/lib/__tests__/fixtures/solid-api/modes.solid.ts')}#Modes`]);
+        const [extracted] = extractApis([`${path.resolve('website/src/lib/__tests__/fixtures/solid-api/modes.solid.ts')}#Modes`]);
         expect(extracted.props.map((prop) => [prop.name, prop.type, prop.optional, prop.default])).toEqual([
             ['alignBy', "'end' | 'start'", true, undefined],
             ['children', 'JSX.Element', true, undefined],

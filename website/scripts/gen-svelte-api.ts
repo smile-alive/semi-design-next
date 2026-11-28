@@ -2,7 +2,7 @@
 // Usage: node scripts/gen-svelte-api.ts [--check] [<category>/<page>...]   (run in website/; without pages, every page)
 // Output: one MDX fragment per component and locale, exit code 1 on --check when a fragment is stale or missing
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import path from 'node:path';
 import ts from 'typescript';
 import { apiFragments, byName, readApiEntries, root, runCli, writeFragments } from './lib/api-table.ts';
 import { type ApiDescription, type ApiMember, type ComponentApi, type Framework, findTsConfig, isCallTo, members, moduleVariables, programOptions, readDefault, renderApi, unwrap } from './lib/ts-api.ts';
@@ -26,11 +26,11 @@ interface Script {
 
 // The `<script module>` and the instance `<script>` joined into one TypeScript module, so the checker sees the
 // destructured $props() with its annotation. Runes are undeclared there and type as errors, which extraction ignores.
-function readScript(path: string): Script {
-    const scripts = [...readFileSync(path, 'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+function readScript(filePath: string): Script {
+    const scripts = [...readFileSync(filePath, 'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
     const isModule = (attributes: string) => /\bmodule\b|context=["']module["']/.test(attributes);
     const instance = scripts.filter((script) => !isModule(script[1]));
-    if (instance.length !== 1) throw new Error(`组件需要恰好一个实例 <script>：${path}`);
+    if (instance.length !== 1) throw new Error(`组件需要恰好一个实例 <script>：${filePath}`);
     const head = scripts
         .filter((script) => isModule(script[1]))
         .map((script) => script[2] + '\n')
@@ -38,10 +38,10 @@ function readScript(path: string): Script {
     return { instance: head.length, code: head + instance[0][2] };
 }
 
-function extract(checker: ts.TypeChecker, file: ts.SourceFile, script: Script, path: string): ComponentApi {
+function extract(checker: ts.TypeChecker, file: ts.SourceFile, script: Script, filePath: string): ComponentApi {
     const variables = moduleVariables(file);
     const props = variables.find((declaration) => declaration.initializer && isCallTo(unwrap(declaration.initializer), '$props'));
-    if (!props?.type) throw new Error(`组件需要带类型标注的 $props() 声明，如 let { ... }: XxxProps = $props() 或 const props: XxxProps = $props()：${path}`);
+    if (!props?.type) throw new Error(`组件需要带类型标注的 $props() 声明，如 let { ... }: XxxProps = $props() 或 const props: XxxProps = $props()：${filePath}`);
     // useDefaultProps returns the reader that wraps each fallback: `size = defaults('size', 'default')`
     const reader = variables.find((declaration) => declaration.initializer && isCallTo(unwrap(declaration.initializer), 'useDefaultProps'));
     const readerName = reader && ts.isIdentifier(reader.name) ? reader.name.text : undefined;
@@ -54,12 +54,12 @@ function extract(checker: ts.TypeChecker, file: ts.SourceFile, script: Script, p
     const holder = ts.isIdentifier(props.name) ? props.name : elements.find((element) => element.dotDotDotToken)?.name;
     if (holder && ts.isIdentifier(holder)) {
         const access = new RegExp(`\\b${holder.text}\\.(\\w+) \\?\\? ('[^']*'|"[^"]*"|-?\\d+(?:\\.\\d+)?|true|false)(?![\\w.])`, 'g');
-        for (const [, name, literal] of readFileSync(path, 'utf8').matchAll(access)) defaults.set(name, literal);
+        for (const [, name, literal] of readFileSync(filePath, 'utf8').matchAll(access)) defaults.set(name, literal);
     }
     for (const element of elements) {
         if (element.dotDotDotToken) continue;
         const key = element.propertyName ?? element.name;
-        if (!ts.isIdentifier(key) && !ts.isStringLiteral(key)) throw new Error(`无法读取的 prop：${path} ${element.getText()}`);
+        if (!ts.isIdentifier(key) && !ts.isStringLiteral(key)) throw new Error(`无法读取的 prop：${filePath} ${element.getText()}`);
         destructured.push(key.text);
         let value = element.initializer && unwrap(element.initializer);
         if (value && readerName && isCallTo(value, readerName)) value = value.arguments[1];
@@ -93,11 +93,11 @@ function extract(checker: ts.TypeChecker, file: ts.SourceFile, script: Script, p
 }
 
 export function extractApis(sources: string[]): ComponentApi[] {
-    const targets = sources.map((path) => {
-        const config = findTsConfig(path);
-        const virtual = `${path}.__api.ts`;
+    const targets = sources.map((filePath) => {
+        const config = findTsConfig(filePath);
+        const virtual = `${filePath}.__api.ts`;
         if (existsSync(virtual)) throw new Error(`与提取用的虚拟文件重名：${virtual}`);
-        return { path, config, virtual, script: readScript(path) };
+        return { path: filePath, config, virtual, script: readScript(filePath) };
     });
     const programs = new Map<string, ts.Program>();
     const programOf = (config: string) =>
@@ -114,17 +114,17 @@ export function extractApis(sources: string[]): ComponentApi[] {
             host.readFile = (name) => codes.get(name) ?? ts.sys.readFile(name);
             return ts.createProgram({ rootNames: [...codes.keys()], options, host });
         });
-    return targets.map(({ path, config, virtual, script }) => {
+    return targets.map(({ path: filePath, config, virtual, script }) => {
         const program = programOf(config);
         const file = program.getSourceFile(virtual);
-        if (!file) throw new Error(`无法读取组件脚本：${path}`);
-        return extract(program.getTypeChecker(), file, script, path);
+        if (!file) throw new Error(`无法读取组件脚本：${filePath}`);
+        return extract(program.getTypeChecker(), file, script, filePath);
     });
 }
 
 export async function generateApis(check: boolean, pages: string[]) {
     const entries = readApiEntries<ApiDescription>('svelte', pages, '.svelte');
-    const apis = extractApis(entries.map((entry) => resolve(root, entry.description.source)));
+    const apis = extractApis(entries.map((entry) => path.resolve(root, entry.description.source)));
     const fragments = entries.flatMap((entry, index) => apiFragments(entry, 'svelte', (locale) => renderApi(apis[index], entry.description, locale)));
     await writeFragments(fragments, check, 'Svelte');
 }

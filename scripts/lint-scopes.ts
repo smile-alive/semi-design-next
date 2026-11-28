@@ -5,6 +5,7 @@
 // no file, or an override or exemption reaching a file of another framework or of none.
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseArgs } from 'node:util';
 import { countBy } from 'es-toolkit';
 import { baseLint, baseOverrides } from '../lint/base.ts';
 import { exemptions } from '../lint/exemptions.ts';
@@ -15,16 +16,21 @@ import { root } from './lib/paths.ts';
 const COMMON = 'common';
 
 // What oxlint lints: parsed extensions minus .gitignore and the config's ignorePatterns
-const files = gitFiles()
-    .filter((file) => /\.(?:[cm]?[jt]s|[jt]sx|vue|svelte|astro)$/.test(file))
-    .filter((file) => !baseLint.ignorePatterns.some((glob) => path.matchesGlob(file, glob)));
+const lintedFiles = () =>
+    gitFiles()
+        .filter((file) => /\.(?:[cm]?[jt]s|[jt]sx|vue|svelte|astro)$/.test(file))
+        .filter((file) => !baseLint.ignorePatterns.some((glob) => path.matchesGlob(file, glob)));
 
-const matched = new Map<string, Set<string>>();
-const filesOf = (glob: string) => matched.getOrInsertComputed(glob, () => new Set(files.filter((file) => path.matchesGlob(file, glob))));
+// The glob cache is only valid for the file list it was built from
+function indexFiles(files: string[]) {
+    const matched = new Map<string, Set<string>>();
+    const filesOf = (glob: string) => matched.getOrInsertComputed(glob, () => new Set(files.filter((file) => path.matchesGlob(file, glob))));
+    const ownersOf = (file: string) => frameworks.filter((framework) => framework.files.some((glob) => filesOf(glob).has(file))).map((framework) => framework.name);
+    const scopeOf = (file: string) => ownersOf(file)[0] ?? COMMON;
+    return { files, filesOf, ownersOf, scopeOf };
+}
 
-const ownersOf = (file: string) => frameworks.filter((framework) => framework.files.some((glob) => filesOf(glob).has(file))).map((framework) => framework.name);
-
-const scopeOf = (file: string) => ownersOf(file)[0] ?? COMMON;
+type FileIndex = ReturnType<typeof indexFiles>;
 
 // path.matchesGlob skips dot segments for `*` and `**` but oxlint does not, so the scope would be wrong
 const inDotDirectory = (file: string) =>
@@ -33,7 +39,7 @@ const inDotDirectory = (file: string) =>
         .slice(0, -1)
         .some((dir) => dir.startsWith('.'));
 
-const checkOwnership = () =>
+const checkOwnership = ({ files, ownersOf }: FileIndex) =>
     files.flatMap((file) => {
         const owners = ownersOf(file);
         const problems: string[] = [];
@@ -54,7 +60,7 @@ function checkPackageLists() {
 }
 
 // Only hand-written globs: the naming rule's globs and the boundaries derived from it may match nothing yet
-function checkUnmatchedGlobs() {
+function checkUnmatchedGlobs({ filesOf }: FileIndex) {
     const namingGlobs = new Set(frameworks.flatMap((framework) => framework.files));
     const written = [...baseOverrides, ...exemptions, ...frameworks.flatMap((framework) => [...framework.overrides, ...framework.exemptions])];
     return written
@@ -63,20 +69,20 @@ function checkUnmatchedGlobs() {
         .map((glob) => `${glob} matches no file`);
 }
 
-const checkFrameworkReach = () =>
+const checkFrameworkReach = ({ filesOf, ownersOf, scopeOf }: FileIndex) =>
     frameworks.flatMap((framework) => [...framework.overrides, ...framework.exemptions].flatMap((entry) => entry.files).flatMap((glob) => [...filesOf(glob)].filter((file) => !ownersOf(file).includes(framework.name)).map((file) => `${framework.name} glob ${glob} reaches ${file}, a ${scopeOf(file)} file`)));
 
-const checkCommonExemptions = () => exemptions.flatMap((entry) => entry.files).flatMap((glob) => [...filesOf(glob)].filter((file) => ownersOf(file).length).map((file) => `lint/exemptions.ts glob ${glob} reaches ${file}, a ${scopeOf(file)} file`));
+const checkCommonExemptions = ({ filesOf, ownersOf, scopeOf }: FileIndex) => exemptions.flatMap((entry) => entry.files).flatMap((glob) => [...filesOf(glob)].filter((file) => ownersOf(file).length).map((file) => `lint/exemptions.ts glob ${glob} reaches ${file}, a ${scopeOf(file)} file`));
 
 // lint-private reads these keys by path; a key outside its framework never matches and exempts nothing
-const checkIconOnClickKeys = () =>
+const checkIconOnClickKeys = ({ ownersOf }: FileIndex) =>
     frameworks.flatMap((framework) =>
         Object.keys(framework.iconOnClickExemptions ?? {})
             .filter((file) => !ownersOf(file).includes(framework.name))
             .map((file) => `${framework.name} iconOnClickExemptions key ${file} is not a ${framework.name} file`)
     );
 
-function printFileScopes(args: string[]) {
+function printFileScopes({ files, scopeOf }: FileIndex, args: string[]) {
     const linted = new Set(files);
     for (const arg of args) {
         const file = path.relative(root, path.resolve(arg));
@@ -90,7 +96,7 @@ function areaOf(file: string) {
     return parts.length > 2 && ['packages', 'website'].includes(parts[0]) ? `${parts[0]}/${parts[1]}` : parts[0];
 }
 
-function printAreaCounts() {
+function printAreaCounts({ files, scopeOf }: FileIndex) {
     const scopes = [...frameworks.map((framework) => framework.name), COMMON];
     console.log(['area'.padEnd(32), ...scopes.map((scope) => scope.padStart(7))].join(''));
     for (const [area, areaFiles] of [...Map.groupBy(files, areaOf)].toSorted(([a], [b]) => a.localeCompare(b))) {
@@ -99,11 +105,16 @@ function printAreaCounts() {
     }
 }
 
-const errors = new Set([...checkOwnership(), ...checkPackageLists(), ...checkUnmatchedGlobs(), ...checkFrameworkReach(), ...checkCommonExemptions(), ...checkIconOnClickKeys()]);
+function main() {
+    const { positionals } = parseArgs({ allowPositionals: true });
+    const index = indexFiles(lintedFiles());
+    const errors = new Set([...checkOwnership(index), ...checkPackageLists(), ...checkUnmatchedGlobs(index), ...checkFrameworkReach(index), ...checkCommonExemptions(index), ...checkIconOnClickKeys(index)]);
 
-const args = process.argv.slice(2);
-if (args.length) printFileScopes(args);
-else printAreaCounts();
+    if (positionals.length) printFileScopes(index, positionals);
+    else printAreaCounts(index);
 
-for (const error of errors) console.error(error);
-if (errors.size) process.exit(1);
+    for (const error of errors) console.error(error);
+    if (errors.size) process.exitCode = 1;
+}
+
+if (import.meta.main) main();

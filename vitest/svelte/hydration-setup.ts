@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import path from 'node:path';
 import { svelte as sveltePlugin } from '@sveltejs/vite-plugin-svelte';
 import { createServer } from 'vite';
 import type { TestProject } from 'vite-plus/test/node';
@@ -21,7 +21,7 @@ export default async function setup(project: TestProject) {
     });
     try {
         const { render } = (await server.ssrLoadModule('svelte/server')) as typeof import('svelte/server');
-        const root = (await server.ssrLoadModule(resolve('vitest/svelte/__probes__/ssr-root.svelte'))) as { default: Parameters<typeof render>[0] };
+        const root = (await server.ssrLoadModule(path.join(import.meta.dirname, '__probes__/ssr-root.svelte'))) as { default: Parameters<typeof render>[0] };
         const { body, head } = render(root.default, { props: {} });
         project.provide('svelteSsr', { body, head });
     } finally {

@@ -1,8 +1,8 @@
-import { resolve } from 'node:path';
+import path from 'node:path';
 import { extractApis, renderApi, type ApiDescription, type SvelteApi } from '#scripts/gen-svelte-api.ts';
 import { describe, expect, it } from 'vite-plus/test';
 
-const fixture = resolve('website/src/lib/__tests__/fixtures/svelte-api/example.svelte');
+const fixture = path.resolve('website/src/lib/__tests__/fixtures/svelte-api/example.svelte');
 const text = { 'zh-CN': '说明', 'en-US': 'Description' };
 
 describe('Svelte API 生成', () => {

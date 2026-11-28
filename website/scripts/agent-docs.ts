@@ -5,7 +5,7 @@
 import fs, { existsSync, globSync } from 'node:fs';
 import path from 'node:path';
 import { parseFrontmatter } from '@astrojs/markdown-remark';
-import { parseExpressionAt } from 'acorn';
+import { once, pascalCase } from 'es-toolkit';
 import type { Parent, Root, RootContent } from 'mdast';
 import type { MdxJsxFlowElement, MdxJsxTextElement } from 'mdast-util-mdx-jsx';
 import remarkGfm from 'remark-gfm';
@@ -13,6 +13,7 @@ import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
 import remarkStringify from 'remark-stringify';
 import { unified } from 'unified';
+import { parseSync } from 'vite/rolldown/utils';
 import { readJson } from '../../scripts/lib/json.ts';
 import { root } from '../../scripts/lib/paths.ts';
 import { filterFrameworks } from '../plugins/remark-demo.ts';
@@ -89,7 +90,10 @@ type Element = MdxJsxFlowElement | MdxJsxTextElement;
 function expressionOf(node: Element, name: string) {
     const found = node.attributes.find((item) => item.type === 'mdxJsxAttribute' && item.name === name);
     if (found?.type !== 'mdxJsxAttribute' || found.value == null) return undefined;
-    return typeof found.value === 'string' ? found.value : parseExpressionAt(found.value.value, 0, { ecmaVersion: 'latest' });
+    if (typeof found.value === 'string') return found.value;
+    const statement = found.value.data?.estree?.body[0];
+    if (statement?.type !== 'ExpressionStatement') throw new Error(`${node.name} ${name} is not an expression`);
+    return statement.expression;
 }
 
 function attribute(node: Element, name: string) {
@@ -100,7 +104,8 @@ function attribute(node: Element, name: string) {
     throw new Error(`${node.name} ${name} needs a string literal`);
 }
 
-const themeTokens = parseThemeTokens((name) => fs.readFileSync(path.join(root, 'packages/shared/semi-foundation/src/theme', name), 'utf8'));
+// Deferred: the astro config imports this module, and a theme file problem should not stop dev server startup
+const themeTokens = once(() => parseThemeTokens((name) => fs.readFileSync(path.join(root, 'packages/shared/semi-foundation/src/theme', name), 'utf8')));
 
 function table(header: string[], rows: string[][]): RootContent {
     const row = (cells: string[], code: boolean) => ({
@@ -112,18 +117,19 @@ function table(header: string[], rows: string[][]): RootContent {
 
 // The tokens page draws its tables live from semi-foundation's theme files; this prints the same rows
 function tokenTable(node: Element): RootContent {
+    const theme = themeTokens();
     if (expressionOf(node, 'isAnimation')) {
         return table(
             ['Variable', 'Value', 'Usage'],
-            themeTokens.animation.map((token) => [token.key, token.value, token.comment ?? ''])
+            theme.animation.map((token) => [token.key, token.value, token.comment ?? ''])
         );
     }
     const reg = expressionOf(node, 'reg');
     const regex = typeof reg === 'object' && reg.type === 'Literal' && 'regex' in reg ? reg.regex : undefined;
     if (!regex) throw new Error('GlobalToken needs a regex literal reg');
     const pattern = new RegExp(regex.pattern, regex.flags);
-    const dark = new Map(themeTokens.global.dark.map((token) => [token.key, token.value]));
-    const tokens = [...themeTokens.global.light, ...themeTokens.normal].filter((token) => pattern.test(token.key));
+    const dark = new Map(theme.global.dark.map((token) => [token.key, token.value]));
+    const tokens = [...theme.global.light, ...theme.normal].filter((token) => pattern.test(token.key));
     return table(
         ['Variable', 'Light', 'Dark', 'Usage'],
         tokens.map((token) => [token.key, token.value, dark.get(token.key) ?? token.value, token.comment ?? ''])
@@ -196,12 +202,17 @@ function documentTree(file: string, context: Context): Root {
     const { content } = parseFrontmatter(fs.readFileSync(file, 'utf8'));
     const tree = parser.parse(content);
     filterFrameworks(tree, context.framework, file);
-    const imports = new Map(
-        tree.children
-            .filter((node) => node.type === 'mdxjsEsm')
-            .flatMap((node) => [...node.value.matchAll(/import\s+(\w+)\s+from\s+'(\.\/api\/[^']+\.mdx)'/g)])
-            .map(([, local, source]): [string, string] => [local, path.join(path.dirname(file), source)])
-    );
+    const imports = new Map<string, string>();
+    for (const node of tree.children) {
+        if (node.type !== 'mdxjsEsm') continue;
+        for (const statement of node.data?.estree?.body ?? []) {
+            const source = statement.type === 'ImportDeclaration' ? String(statement.source.value) : '';
+            if (statement.type !== 'ImportDeclaration' || !/^\.\/api\/.+\.mdx$/.test(source)) continue;
+            for (const specifier of statement.specifiers) {
+                if (specifier.type === 'ImportDefaultSpecifier') imports.set(specifier.local.name, path.join(path.dirname(file), source));
+            }
+        }
+    }
     convertChildren(tree, { ...context, file, imports });
     return tree;
 }
@@ -228,7 +239,8 @@ function parseReleaseNotes() {
     return { global: head.slice(head.indexOf('## 全局')).trim(), sections };
 }
 
-const releaseNotes = parseReleaseNotes();
+// Deferred for the same reason as themeTokens: a format error in release-notes.md must not stop dev server startup
+const releaseNotes = once(parseReleaseNotes);
 
 // Bullets that name another framework only apply there; the rest apply to every framework
 function forFramework(markdown: string, framework: Framework) {
@@ -241,17 +253,15 @@ function forFramework(markdown: string, framework: Framework) {
         .join('\n');
 }
 
-const pascal = (key: string) => key.replace(/(^|-)([a-z])/g, (_match, _dash, letter: string) => letter.toUpperCase());
-
 export function pageMarkdown(page: AgentPage, framework: Framework, link: Linker) {
     const dir = path.join(contentDir, page.category, page.page);
     const file = path.join(dir, `index.${locale}.mdx`);
     const webUrl = pageUrl(framework, page.category, page.page);
     const tree = documentTree(file, { file, framework, imports: new Map(), link, webUrl });
     const intro = [`# ${page.title}`, `> ${page.brief}`, `Package: \`${packageName(page.pkg, framework)}\`. Web page: ${webUrl}`];
-    const names = new Set([page.title, ...Object.keys(readApiEntries(dir, framework)).map(pascal)]);
-    const changes = releaseNotes.sections
-        .filter((section) => section.names.some((name) => names.has(name)))
+    const names = new Set([page.title, ...Object.keys(readApiEntries(dir, framework)).map(pascalCase)]);
+    const changes = releaseNotes()
+        .sections.filter((section) => section.names.some((name) => names.has(name)))
         .map((section) => forFramework(section.body, framework).trim())
         .filter(Boolean);
     const outro = changes.length ? ['## Changes from Semi Design', 'From the project release notes (written in Chinese). Your knowledge of Semi Design does not cover these.', ...changes] : [];
@@ -337,7 +347,9 @@ export function indexMarkdown(framework: Framework, pkgs: Pkg[], pages: AgentPag
 }
 
 function exportNames(file: string) {
-    return [...fs.readFileSync(file, 'utf8').matchAll(/as (\w+) \}/g)].map((match) => match[1]);
+    const { module, errors } = parseSync(file, fs.readFileSync(file, 'utf8'));
+    if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
+    return module.staticExports.flatMap((item) => item.entries).map((entry) => entry.exportName.name!);
 }
 
 export function iconNamesMarkdown(framework: Framework) {
@@ -356,7 +368,7 @@ export function iconNamesMarkdown(framework: Framework) {
 }
 
 export function changesMarkdown(framework: Framework) {
-    return `# Changes from Semi Design\n\n> Breaking and behavior changes that apply to every component, from the project release notes (written in Chinese). Component-specific changes are at the end of each component page.\n\n${forFramework(releaseNotes.global, framework)}\n`;
+    return `# Changes from Semi Design\n\n> Breaking and behavior changes that apply to every component, from the project release notes (written in Chinese). Component-specific changes are at the end of each component page.\n\n${forFramework(releaseNotes().global, framework)}\n`;
 }
 
 const docsFile = (category: string, page: string) => `${category}/${page}.md`;
@@ -417,20 +429,25 @@ function frameworkSiteDocs(framework: Framework) {
     return { files, rootEntry };
 }
 
-function writePackageDocs() {
+/** Writes `files` (keyed by path relative to `out`), creating the parent folders */
+export function writeDocs(out: string, files: Map<string, string>) {
+    for (const [file, content] of files) {
+        fs.mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
+        fs.writeFileSync(path.join(out, file), content);
+    }
+}
+
+function main() {
     for (const framework of frameworks) {
         for (const pkg of allPkgs) {
             const out = path.join(root, 'packages', `semi-${pkg}-${framework}`, 'docs');
             // docs/ is build output listed in .gitignore, so stale pages are removed with it
             fs.rmSync(out, { recursive: true, force: true });
             const files = packageDocs(framework, pkg);
-            for (const [file, content] of files) {
-                fs.mkdirSync(path.dirname(path.join(out, file)), { recursive: true });
-                fs.writeFileSync(path.join(out, file), content);
-            }
+            writeDocs(out, files);
             console.log(`${packageName(pkg, framework)}: ${files.size} files`);
         }
     }
 }
 
-if (import.meta.main) writePackageDocs();
+if (import.meta.main) main();

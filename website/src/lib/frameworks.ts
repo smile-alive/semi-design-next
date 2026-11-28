@@ -11,6 +11,11 @@ export const frameworkDemo = {
     svelte: { extension: 'svelte', language: 'svelte', clientOnly: 'svelte' },
 } as const satisfies Record<Framework, { extension: string; language: string; clientOnly: string }>;
 
+// Relative to a page directory
+export const demoGlob = `demos/*.{${Object.values(frameworkDemo)
+    .map(({ extension }) => extension)
+    .join(',')}}`;
+
 // except lists page directories relative to website/content (e.g. 'input/select'); those pages use the opposite of mode
 export const demoHydration: Record<Framework, { mode: 'only' | 'visible'; except: string[] }> = {
     react: {

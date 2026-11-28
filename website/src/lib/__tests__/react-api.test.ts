@@ -1,8 +1,8 @@
-import { resolve } from 'node:path';
+import path from 'node:path';
 import { extractApis } from '#scripts/gen-react-api.ts';
 import { describe, expect, it } from 'vite-plus/test';
 
-const fixture = resolve('website/src/lib/__tests__/fixtures/react-api/example.react.tsx');
+const fixture = path.resolve('website/src/lib/__tests__/fixtures/react-api/example.react.tsx');
 
 describe('React API 生成', () => {
     it('穿过 Object.assign 与 memo 读取自有属性、useDefaultProps 的默认值与 ref 句柄上的方法', () => {

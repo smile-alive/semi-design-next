@@ -102,4 +102,9 @@ TS/TSX 源码中工具决定不了的写法。格式（含 `sortImports`）交�
 
 - 根 `package.json` 是 `"type": "module"`。脚本写成 `.ts`，由 Node 26 的类型剥离直接运行（`node scripts/x.ts`）：只用可擦除语法（不写 `enum`、namespace、参数属性），纯类型导入写 `import type`，相对导入带 `.ts` 后缀。
 - `tsconfig.node.json` 检查根配置、`scripts/`、`packages/*/scripts`、`packages/plugins/*/__tests__` 和 `vitest/packed`；website 下的脚本由 `website/tsconfig.json` 检查。
+- 可执行脚本的入口写成 `async function main()` 加 `if (import.meta.main) await main();`，全程同步的写 `function main()` 加 `if (import.meta.main) main();`；不写 `main().catch`：顶层 await 被拒绝或同步抛错时，Node 已经会打印堆栈并以 1 退出。参数解析（`util.parseArgs`）和校验放在 main 第一行，早于任何读写和子进程。
+- 模块顶层只放常量、类型和纯函数，import 时不读文件、不起子进程、不读 `process.argv`；被测试或插件导入的模块，重计算用 es-toolkit 的 `once` 推迟到第一次调用。
+- 失败时设 `process.exitCode = 1`，不调 `process.exit()`：stdout 接管道时是异步写，`process.exit` 会丢掉没写完的输出。中途要停就 throw 或从 main 返回。
+- `node:path` 写默认导入 `import path from 'node:path'`，调用写 `path.join(...)`，不解构。
+- 先用 Node 内置能力：路径用 `import.meta.dirname`，等待用 `node:timers/promises`、`events.once`，文件枚举用 `fs.globSync`，资源释放用 `await using`；并发限流用 es-toolkit 的 `mapAsync` 并显式传 `concurrency`。
 - 解析源码做统计或 codemod 见 [ast](ast.md)。

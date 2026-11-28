@@ -6,10 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { AxeBuilder } from '@axe-core/playwright';
+import { difference, mapAsync } from 'es-toolkit';
 import { chromium, type Browser, type Page } from 'playwright';
 import { readJson } from '../../scripts/lib/json.ts';
 import { website } from '../../scripts/lib/paths.ts';
-import { mapConcurrent } from '../../scripts/lib/pool.ts';
 import { progress } from '../../scripts/lib/progress.ts';
 import { additionsOverReact, knownRules } from './lib/a11y-baseline.ts';
 import { settle } from './lib/browser.ts';
@@ -40,60 +40,62 @@ const SHELL_STATES = [
 // Shell markup only varies by locale and framework, so one page of each section stands for the rest
 const scannedSections = new Set<string>();
 
-const {
-    values: { 'update-a11y-baseline': updateBaseline },
-    positionals: [baseUrl = 'http://localhost:4321', filter = ''],
-} = parseArgs({
-    options: { 'update-a11y-baseline': { type: 'boolean', default: false } },
-    allowPositionals: true,
-});
-if (updateBaseline && filter) {
-    throw new Error('--update-a11y-baseline needs a full run; drop the path filter');
+async function main() {
+    const {
+        values: { 'update-a11y-baseline': updateBaseline },
+        positionals: [baseUrl = 'http://localhost:4321', filter = ''],
+    } = parseArgs({
+        options: { 'update-a11y-baseline': { type: 'boolean', default: false } },
+        allowPositionals: true,
+    });
+    if (updateBaseline && filter) {
+        throw new Error('--update-a11y-baseline needs a full run; drop the path filter');
+    }
+
+    const baseline: Record<string, string[]> = fs.existsSync(baselineFile) ? readJson(baselineFile) : {};
+    const pages = fs
+        .globSync('**/index.html', { cwd: path.join(website, 'dist') })
+        .map((file) => '/' + path.dirname(file).split(path.sep).join('/'))
+        .filter((url) => url !== '/.' && url.includes(filter))
+        .toSorted();
+
+    await using browser = await chromium.launch();
+    const bar = progress('Checking pages', pages.length);
+    const results = await mapAsync(
+        pages,
+        bar.track((url: string) => checkPage(browser, baseUrl, url)),
+        { concurrency: CONCURRENCY }
+    );
+    bar.done();
+
+    const violations = Object.fromEntries(results.flatMap((result) => result.violations));
+    const userAgentFocusRings = Object.fromEntries(results.flatMap((result) => result.focusRings));
+    const failures = results.flatMap((result) => result.failure ?? []);
+    const { newViolations, fixedViolations } = updateBaseline ? rewriteBaseline(violations, failures) : diffAgainstBaseline(pages, baseline, violations);
+
+    console.log(
+        JSON.stringify(
+            {
+                pages: pages.length,
+                demos: results.reduce((sum, result) => sum + result.demoCount, 0),
+                demosWithA11yViolations: Object.keys(violations).length,
+                failures,
+                newA11yViolations: newViolations,
+                fixedA11yViolationsStillInBaseline: fixedViolations,
+                userAgentFocusRings,
+            },
+            null,
+            2
+        )
+    );
+    process.exitCode = failures.length || newViolations.length || fixedViolations.length || Object.keys(userAgentFocusRings).length ? 1 : 0;
 }
 
-const baseline: Record<string, string[]> = fs.existsSync(baselineFile) ? readJson(baselineFile) : {};
-const pages = fs
-    .readdirSync(path.join(website, 'dist'), { recursive: true, encoding: 'utf8' })
-    .filter((file) => file.endsWith('index.html'))
-    .map((file) => '/' + path.dirname(file).split(path.sep).join('/'))
-    .filter((url) => url !== '/.' && url.includes(filter))
-    .toSorted();
+if (import.meta.main) await main();
 
-const browser = await chromium.launch();
-const bar = progress('Checking pages', pages.length);
-const results = await mapConcurrent(
-    pages,
-    bar.track((url: string) => checkPage(browser, url)),
-    CONCURRENCY
-);
-bar.done();
-await browser.close();
-
-const violations = Object.fromEntries(results.flatMap((result) => result.violations));
-const userAgentFocusRings = Object.fromEntries(results.flatMap((result) => result.focusRings));
-const failures = results.flatMap((result) => result.failure ?? []);
-const { newViolations, fixedViolations } = updateBaseline ? rewriteBaseline() : diffAgainstBaseline();
-
-console.log(
-    JSON.stringify(
-        {
-            pages: pages.length,
-            demos: results.reduce((sum, result) => sum + result.demoCount, 0),
-            demosWithA11yViolations: Object.keys(violations).length,
-            failures,
-            newA11yViolations: newViolations,
-            fixedA11yViolationsStillInBaseline: fixedViolations,
-            userAgentFocusRings,
-        },
-        null,
-        2
-    )
-);
-process.exitCode = failures.length || newViolations.length || fixedViolations.length || Object.keys(userAgentFocusRings).length ? 1 : 0;
-
-async function checkPage(browser: Browser, url: string): Promise<PageResult> {
+async function checkPage(browser: Browser, baseUrl: string, url: string): Promise<PageResult> {
     // AxeBuilder needs its own context; reduced motion keeps transitions from racing the scan
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await using context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
     // A browser clock far ahead of the server's turns any first frame showing the current time into a hydration
     // mismatch. A dev server renders and hydrates within one second and would never show it, while the static site is
     // built on one day and hydrated on another. Only Date moves: faking timers (page.clock) would change what the scan sees.
@@ -145,7 +147,6 @@ async function checkPage(browser: Browser, url: string): Promise<PageResult> {
             focusRings.push([`${url}#${id}`, rings]);
         }
     }
-    await context.close();
 
     const emptyDemos = demos.filter((demo) => demo.empty).map((demo) => demo.id);
     const failure = errors.length || emptyDemos.length ? { url, emptyDemos, errors: [...new Set(errors)] } : undefined;
@@ -291,7 +292,7 @@ function inspectFocusedElement([selector, seen]: readonly [string, WeakSet<Eleme
     };
 }
 
-function diffAgainstBaseline() {
+function diffAgainstBaseline(pages: string[], baseline: Record<string, string[]>, violations: Record<string, Violation[]>) {
     const knownPages = new Set(pages);
     const newViolations = Object.entries(violations).flatMap(([key, list]) => {
         const known = knownRules(key, baseline);
@@ -302,12 +303,12 @@ function diffAgainstBaseline() {
         .filter(([key]) => knownPages.has(key.slice(0, key.indexOf('#'))))
         .flatMap(([key, rules]) => {
             const seen = (violations[key] || []).map((v) => v.rule);
-            return rules.filter((rule) => !seen.includes(rule)).map((rule) => ({ demo: key, rule }));
+            return difference(rules, seen).map((rule) => ({ demo: key, rule }));
         });
     return { newViolations, fixedViolations };
 }
 
-function rewriteBaseline() {
+function rewriteBaseline(violations: Record<string, Violation[]>, failures: unknown[]) {
     const newViolations: (Violation & { demo: string })[] = [];
     if (failures.length) {
         // Demos on failed pages were not scanned; rewriting would drop their violations from the baseline.

@@ -3,13 +3,14 @@
 // Output: one line with the generated counts; src/icons, src/lab and src/illustrations are replaced wholesale.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { basename, extname, resolve } from 'node:path';
+import path from 'node:path';
 import { kebabCase, pascalCase } from 'es-toolkit';
 import type { PluginConfig } from 'svgo';
+import { formatDirs } from '../../../../scripts/lib/icon-components.ts';
 import { svgToIconData } from '../../../../scripts/lib/svg-to-icon-data.ts';
 
-const svgsDir = resolve(import.meta.dirname, '../svgs');
-const srcDir = resolve(import.meta.dirname, '../src');
+const svgsDir = path.resolve(import.meta.dirname, '../svgs');
+const srcDir = path.resolve(import.meta.dirname, '../src');
 
 const convertPathData: PluginConfig = {
     name: 'convertPathData',
@@ -43,26 +44,25 @@ function build(svgDir: string, outDir: string, typesPath: string, exportName: (n
     if (fs.existsSync(outDir)) execFileSync('trash', [outDir]);
     fs.mkdirSync(outDir);
     const names = fs
-        .readdirSync(svgDir)
-        .filter((file) => extname(file) === '.svg')
-        .map((file) => basename(file, '.svg'))
+        .globSync('*.svg', { cwd: svgDir })
+        .map((file) => path.basename(file, '.svg'))
         .sort();
     const exports: string[] = [];
     for (const name of names) {
-        const data = svgToIconData(name, fs.readFileSync(resolve(svgDir, `${name}.svg`), 'utf-8'), pluginsFor(name));
+        const data = svgToIconData(name, fs.readFileSync(path.resolve(svgDir, `${name}.svg`), 'utf-8'), pluginsFor(name));
         const component = exportName(name);
         const file = kebabCase(component);
-        fs.writeFileSync(resolve(outDir, `${file}.ts`), `import type { IconData } from '${typesPath}';\n\nconst ${component}: IconData = ${JSON.stringify(data)};\n\nexport default ${component};\n`);
+        fs.writeFileSync(path.resolve(outDir, `${file}.ts`), `import type { IconData } from '${typesPath}';\n\nconst ${component}: IconData = ${JSON.stringify(data)};\n\nexport default ${component};\n`);
         exports.push(`export { default as ${component} } from './${file}';\n`);
     }
-    fs.writeFileSync(resolve(outDir, 'index.ts'), exports.join(''));
+    fs.writeFileSync(path.resolve(outDir, 'index.ts'), exports.join(''));
     return names.length;
 }
 
 const outDirs = {
-    icons: resolve(srcDir, 'icons'),
-    lab: resolve(srcDir, 'lab'),
-    illustrations: resolve(srcDir, 'illustrations'),
+    icons: path.resolve(srcDir, 'icons'),
+    lab: path.resolve(srcDir, 'lab'),
+    illustrations: path.resolve(srcDir, 'illustrations'),
 };
 function iconPlugins(name: string) {
     const plugins = [convertColors];
@@ -70,9 +70,12 @@ function iconPlugins(name: string) {
     return [...plugins, ...cleanup, removeDimensions, prefixIds];
 }
 
-const count = build(resolve(svgsDir, 'icons'), outDirs.icons, '../types', iconName, iconPlugins);
-const labCount = build(resolve(svgsDir, 'lab'), outDirs.lab, '../types', iconName, () => [convertPathData, ...cleanup, removeDimensions, prefixIds]);
-const illustrationCount = build(resolve(svgsDir, 'illustrations'), outDirs.illustrations, '../types', illustrationName, () => [convertPathData, ...cleanup, prefixIds]);
-const rootDir = resolve(import.meta.dirname, '../../../..');
-execFileSync(resolve(rootDir, 'node_modules/.bin/vp'), ['fmt', ...Object.values(outDirs)], { cwd: rootDir, stdio: 'inherit' });
-console.log(`${count} icons, ${labCount} lab icons, ${illustrationCount} illustrations`);
+function main() {
+    const count = build(path.resolve(svgsDir, 'icons'), outDirs.icons, '../types', iconName, iconPlugins);
+    const labCount = build(path.resolve(svgsDir, 'lab'), outDirs.lab, '../types', iconName, () => [convertPathData, ...cleanup, removeDimensions, prefixIds]);
+    const illustrationCount = build(path.resolve(svgsDir, 'illustrations'), outDirs.illustrations, '../types', illustrationName, () => [convertPathData, ...cleanup, prefixIds]);
+    formatDirs(Object.values(outDirs));
+    console.log(`${count} icons, ${labCount} lab icons, ${illustrationCount} illustrations`);
+}
+
+if (import.meta.main) main();

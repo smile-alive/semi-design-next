@@ -1,12 +1,12 @@
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import type { Compiler } from 'webpack';
 import { assertNoStyleOptionsWithOmitCss } from '@fibrae/semi-scss-compile/core';
 
 const require = createRequire(import.meta.url);
 
 function loaderPath(name: string) {
-    return fileURLToPath(new URL(`./${name}.mjs`, import.meta.url));
+    return path.join(import.meta.dirname, `${name}.mjs`);
 }
 
 export interface ExtractCssOptions {

@@ -1,3 +1,4 @@
+import chroma from 'chroma-js';
 import { parseThemeTokens } from '#/lib/theme-tokens';
 
 const files = import.meta.glob('../../../../packages/shared/semi-foundation/src/theme/{_palette,global,variables,animation}.scss', {
@@ -30,8 +31,7 @@ export const paletteColors = Object.fromEntries(['light', 'dark'].map((mode) => 
 // chroma-js does not parse color-mix(in srgb, <palette color> a%, transparent), so expand to rgba()
 const toRgba = (value) =>
     value.replace(/color-mix\(in srgb, #(\w+) ([\d.]+)%, transparent\)/g, (_match, hex, percent) => {
-        const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
-        const [r, g, b] = full.match(/../g).map((part) => parseInt(part, 16));
+        const [r, g, b] = chroma(`#${hex}`).rgb();
         return `rgba(${r}, ${g}, ${b}, ${Number(percent) / 100})`;
     });
 

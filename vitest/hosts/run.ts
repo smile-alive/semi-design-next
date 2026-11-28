@@ -11,6 +11,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { type Browser, type BrowserContext, chromium } from 'playwright';
+import { readJson } from '../../scripts/lib/json.ts';
 import { consoleClean } from './checks.ts';
 import { exec, killAll, serve } from './process.ts';
 import { classify, LABELS, line, type Result, type Status, table } from './report.ts';
@@ -67,7 +68,7 @@ const HYDRATION_TIMEOUT = 30_000;
 const IDLE_TIMEOUT = 15_000;
 const HYDRATION_WARNING = /hydrat|did not match|didn't match|server rendered|mismatch/i;
 
-await main();
+if (import.meta.main) await main();
 
 async function main() {
     const { values: options, positionals: selected } = parseArgs({
@@ -149,13 +150,14 @@ function selectHosts(selected: string[]) {
 }
 
 function publishablePackages() {
-    const all = fs.globSync(['*/package.json', '*/*/package.json'], { cwd: path.join(rootDir, 'packages') }).map((file) => ({ dir: path.dirname(file), manifest: JSON.parse(fs.readFileSync(path.join(rootDir, 'packages', file), 'utf8')) as { name: string; private?: boolean } }));
+    const all = fs.globSync(['*/package.json', '*/*/package.json'], { cwd: path.join(rootDir, 'packages') }).map((file) => ({ dir: path.dirname(file), manifest: readJson<{ name: string; private?: boolean }>(path.join(rootDir, 'packages', file)) }));
     const hasDist = (dir: string) => fs.existsSync(path.join(rootDir, 'packages', dir, 'dist'));
     const unbuilt = all.filter(({ dir, manifest }) => !manifest.private && !hasDist(dir));
-    if (unbuilt.length > 0) {
-        console.error(`No dist/ in ${unbuilt.map(({ dir }) => dir).join(', ')}; run pnpm build first.`);
-        process.exit(1);
-    }
+    assert.deepEqual(
+        unbuilt.map(({ dir }) => dir),
+        [],
+        'packages without dist/; run pnpm build first'
+    );
     // Private packages (the Solid ones, per X36) are not published yet but hosts install them; a private package without a
     // dist is bundled into the packages that use it
     return all.filter(({ dir, manifest }) => !manifest.private || hasDist(dir));
@@ -164,9 +166,8 @@ function publishablePackages() {
 function pack(packages: ReturnType<typeof publishablePackages>, workDir: string) {
     const specs: Run['tarballs'] = {};
     for (const { dir, manifest } of packages) {
-        const destination = path.join(workDir, 'tarballs', dir);
-        execFileSync('pnpm', ['pack', '--pack-destination', destination], { cwd: path.join(rootDir, 'packages', dir), stdio: ['ignore', 'ignore', 'inherit'] });
-        specs[manifest.name] = `file:${path.join(destination, fs.readdirSync(destination)[0])}`;
+        const { filename } = JSON.parse(execFileSync('pnpm', ['pack', '--json', '--pack-destination', path.join(workDir, 'tarballs', dir)], { cwd: path.join(rootDir, 'packages', dir), encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })) as { filename: string };
+        specs[manifest.name] = `file:${filename}`;
     }
     return specs;
 }
@@ -324,17 +325,8 @@ async function install(host: Host, hostDir: string, hostName: string, variant: V
     const dependencies = Object.fromEntries(Object.entries(deps).map(([dep, version]) => [dep, tarballs[dep] ?? version]));
     write(path.join(app.dir, 'package.json'), JSON.stringify({ name: `semi-host-${hostName}`, private: true, type: 'module', dependencies }, null, 4));
     const allowBuilds = { esbuild: true, '@parcel/watcher': false, ...host.allowBuilds };
-    write(
-        path.join(app.dir, 'pnpm-workspace.yaml'),
-        [
-            // The tarballs depend on each other by version; point those ranges at the local tarballs too
-            'overrides:',
-            ...Object.entries(tarballs).map(([dep, spec]) => `  '${dep}': '${spec}'`),
-            'allowBuilds:',
-            ...Object.entries(allowBuilds).map(([dep, allowed]) => `  '${dep}': ${allowed}`),
-            '',
-        ].join('\n')
-    );
+    // The tarballs depend on each other by version; point those ranges at the local tarballs too. JSON is valid YAML
+    write(path.join(app.dir, 'pnpm-workspace.yaml'), JSON.stringify({ overrides: tarballs, allowBuilds }, null, 4));
     try {
         await exec(['pnpm', 'install', '--prefer-offline'], app.dir, app.env, log);
     } catch (error) {

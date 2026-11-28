@@ -1,14 +1,13 @@
 import { expect, it, vi } from 'vite-plus/test';
 import { expectServerCase, renderServer, uncoveredExports } from '@test/solid/ssr.solid';
+import * as entry from '..';
 import { Calendar, Modal, Notification, Toast } from '..';
 import { ssrCases } from './ssr-cases';
-
-const [entrySource] = Object.values(import.meta.glob<string>('../index.ts', { eager: true, query: '?raw', import: 'default' }));
 
 const nonComponents = ['semiGlobal', 'useConfig', 'defaultResponsiveMap', 'useFieldApi', 'useFieldState', 'useForm', 'useFormApi', 'useFormState', 'withField', 'useLocale', 'ToastFactory', 'semiRenderers', 'blankRow', 'controlProps', 'singleItemName'];
 
 it('守卫：用例表覆盖入口的全部组件导出', () => {
-    expect(uncoveredExports(entrySource, ssrCases, nonComponents)).toEqual({ uncovered: [], stale: [] });
+    expect(uncoveredExports(Object.keys(entry), ssrCases, nonComponents)).toEqual({ uncovered: [], stale: [] });
 });
 
 it.each(ssrCases.map((ssrCase) => [ssrCase.name, ssrCase] as const))('%s', (_, ssrCase) => expectServerCase(ssrCase));

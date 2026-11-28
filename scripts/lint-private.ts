@@ -12,9 +12,9 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import { parseSync, Visitor } from 'vite/rolldown/utils';
 import { frameworks } from '../lint/index.ts';
-import { lineAt } from './lib/ast.ts';
+import { lineAt, moduleRequests } from './lib/ast.ts';
 import { gitFiles } from './lib/git-files.ts';
 
 const iconOnClickExemptions: Record<string, string | string[]> = Object.assign({}, ...frameworks.map((framework) => framework.iconOnClickExemptions));
@@ -70,17 +70,18 @@ const checkAiSubpaths = () =>
             });
     });
 
-const entryImport = /from\s+['"]([^'"]*\/(?:base|utils|hooks|composables|primitives|internal|locale)\/index(?:\.js)?|@fibrae\/semi-[a-z-]+\/(?:base|utils|internal|locale))['"]/g;
+const entrySpecifier = String.raw`[^'"]*\/(?:base|utils|hooks|composables|primitives|internal|locale)\/index(?:\.js)?|@fibrae\/semi-[a-z-]+\/(?:base|utils|internal|locale)`;
+const entryImport = new RegExp(`^(?:${entrySpecifier})$`);
+// .vue and .svelte cannot go through the parser here: a general script must not import the Vue or Svelte compilers (lint scopes)
+const sfcEntryImport = new RegExp(`from\\s+['"](${entrySpecifier})['"]`, 'g');
 
 const checkInfraEntryImports = () =>
     gitFiles('packages/**/src/base/*', 'packages/**/src/utils/*', 'packages/**/src/hooks/*', 'packages/**/src/composables/*', 'packages/**/src/primitives/*', 'packages/**/src/internal/*', 'packages/**/src/locale/*')
         .filter((file) => /\.(ts|tsx|vue|svelte)$/.test(file) && !isTest(file))
         .flatMap((file) => {
             const source = fs.readFileSync(file, 'utf8');
-            return source
-                .matchAll(entryImport)
-                .map(({ 1: specifier, index }) => `${file}:${lineAt(source, index)}: an infrastructure directory imports the module directly, not the entry ${specifier}`)
-                .toArray();
+            const requests = /\.tsx?$/.test(file) ? moduleRequests(file, source).filter(([specifier]) => entryImport.test(specifier)) : [...source.matchAll(sfcEntryImport)].map(({ 1: specifier, index }): [string, number] => [specifier, index]);
+            return requests.map(([specifier, offset]) => `${file}:${lineAt(source, offset)}: an infrastructure directory imports the module directly, not the entry ${specifier}`);
         });
 
 const iconPackages = new Set(
@@ -90,46 +91,46 @@ const iconPackages = new Set(
         .map((name) => `@fibrae/${name}`)
 );
 
-const importedIcons = (sourceFile: ts.SourceFile) =>
-    new Set(
-        sourceFile.statements
-            .filter(ts.isImportDeclaration)
-            .filter((statement) => ts.isStringLiteral(statement.moduleSpecifier) && iconPackages.has(statement.moduleSpecifier.text))
-            .flatMap(({ importClause }) => (importClause?.namedBindings && ts.isNamedImports(importClause.namedBindings) ? importClause.namedBindings.elements : []))
-            .filter(({ name, propertyName }) => (propertyName ?? name).text.startsWith('Icon'))
-            .map(({ name }) => name.text)
-    );
-
 function checkIconOnClick(file: string) {
     const source = fs.readFileSync(file, 'utf8');
     if (![...iconPackages].some((name) => source.includes(name))) return [];
 
-    const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-    const icons = importedIcons(sourceFile);
+    const { program, module, errors: parseErrors } = parseSync(file, source);
+    if (parseErrors.length) return [`${file}: parse error ${parseErrors[0].message}`];
+    const icons = new Set(
+        module.staticImports
+            .filter(({ moduleRequest }) => iconPackages.has(moduleRequest.value))
+            .flatMap(({ entries }) => entries)
+            .filter(({ importName }) => importName.name?.startsWith('Icon'))
+            .map(({ localName }) => localName.value)
+    );
     const errors: string[] = [];
 
-    const visit = (node: ts.Node) => {
-        if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && icons.has(node.tagName.getText())) {
-            const tag = node.tagName.getText();
-            const attributes = node.attributes.properties.filter(ts.isJsxAttribute);
-            const names = new Set(attributes.map((attribute) => attribute.name.getText()));
-            const isButton = attributes.some((attribute) => attribute.name.getText() === 'role' && attribute.initializer && ts.isStringLiteral(attribute.initializer) && attribute.initializer.text === 'button');
+    new Visitor({
+        // opening elements cover self-closing tags too
+        JSXOpeningElement(node) {
+            if (node.name.type !== 'JSXIdentifier' || !icons.has(node.name.name)) return;
+            const tag = node.name.name;
+            const attributes = node.attributes.filter((attribute) => attribute.type === 'JSXAttribute');
+            const names = new Set(attributes.map((attribute) => attribute.name.name));
+            const isButton = attributes.some((attribute) => attribute.name.name === 'role' && attribute.value?.type === 'Literal' && attribute.value.value === 'button');
             // JSX dialects spell it tabIndex or tabindex
             const operable = isButton && (names.has('tabIndex') || names.has('tabindex'));
             if (names.has('onClick') && !operable && ![iconOnClickExemptions[file]].flat().includes(tag)) {
-                const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
-                errors.push(`${file}:${line + 1}: <${tag}> has onClick but is not keyboard operable; add role="button" and tabIndex, or use a Button.`);
+                errors.push(`${file}:${lineAt(source, node.start)}: <${tag}> has onClick but is not keyboard operable; add role="button" and tabIndex, or use a Button.`);
             }
-        }
-        ts.forEachChild(node, visit);
-    };
-    visit(sourceFile);
+        },
+    }).visit(program);
     return errors;
 }
 
-const tsxFiles = gitFiles('*.tsx', ':!legacy');
-const privateFailed = tsPrivateFailed();
-const errors = [...checkVuePragma(tsxFiles), ...checkAiSubpaths(), ...checkInfraEntryImports(), ...tsxFiles.flatMap(checkIconOnClick)];
+function main() {
+    const tsxFiles = gitFiles('*.tsx', ':!legacy');
+    const privateFailed = tsPrivateFailed();
+    const errors = [...checkVuePragma(tsxFiles), ...checkAiSubpaths(), ...checkInfraEntryImports(), ...tsxFiles.flatMap(checkIconOnClick)];
 
-for (const error of errors) console.error(error);
-if (privateFailed || errors.length) process.exit(1);
+    for (const error of errors) console.error(error);
+    if (privateFailed || errors.length) process.exitCode = 1;
+}
+
+if (import.meta.main) main();

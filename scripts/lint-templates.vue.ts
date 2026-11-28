@@ -29,9 +29,13 @@ function lintFile(file: string) {
     return [...messages, ...compileMessages, ...result.tips.map((tip) => `${file}: ${tip}`)];
 }
 
-const messages = gitFiles('*.vue').flatMap(lintFile);
+function main() {
+    const messages = gitFiles('*.vue').flatMap(lintFile);
 
-if (messages.length) {
-    console.error(messages.join('\n'));
-    process.exit(1);
+    if (messages.length) {
+        console.error(messages.join('\n'));
+        process.exitCode = 1;
+    }
 }
+
+if (import.meta.main) main();

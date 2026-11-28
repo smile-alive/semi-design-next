@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import path from 'node:path';
 import ts from 'typescript';
 import { root } from '../../../scripts/lib/paths.ts';
 import { apiFragments, apiType, byName, type Description, type Locale, readApiEntries, renderTable, writeFragments } from './api-table.ts';
@@ -60,25 +60,25 @@ export function isCallTo(node: ts.Node, name: string): node is ts.CallExpression
     return ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === name;
 }
 
-export function findTsConfig(path: string) {
-    if (!existsSync(path)) throw new Error(`组件源文件不存在：${path}`);
-    const config = ts.findConfigFile(dirname(path), existsSync);
-    if (!config) throw new Error(`组件缺少 tsconfig.json：${path}`);
+export function findTsConfig(filePath: string) {
+    if (!existsSync(filePath)) throw new Error(`组件源文件不存在：${filePath}`);
+    const config = ts.findConfigFile(path.dirname(filePath), existsSync);
+    if (!config) throw new Error(`组件缺少 tsconfig.json：${filePath}`);
     return config;
 }
 
 export function readTsConfig(config: string) {
-    const { config: json, error } = ts.readConfigFile(config, (path) => ts.sys.readFile(path));
+    const { config: json, error } = ts.readConfigFile(config, (file) => ts.sys.readFile(file));
     if (error) throw new Error(ts.flattenDiagnosticMessageText(error.messageText, '\n'));
     return json;
 }
 
 /** One program per tsconfig: types print from their declarations, so a shared checker keeps the output stable */
 export function programOptions(config: string): ts.CompilerOptions {
-    const { options } = ts.parseJsonConfigFileContent(readTsConfig(config), ts.sys, dirname(config));
+    const { options } = ts.parseJsonConfigFileContent(readTsConfig(config), ts.sys, path.dirname(config));
     // A foundation's built declarations keep the types of its constants but not their values; its sources let a
     // default such as `cssClasses.PREFIX` print as the value.
-    const paths = Object.fromEntries(['semi-foundation', 'semi-ai-foundation'].map((name) => [`@fibrae/${name}/*`, [join(root, 'packages/shared', name, 'src', '*')]]));
+    const paths = Object.fromEntries(['semi-foundation', 'semi-ai-foundation'].map((name) => [`@fibrae/${name}/*`, [path.join(root, 'packages/shared', name, 'src', '*')]]));
     // Without stableTypeOrdering union members follow the order types were created, so an unrelated file could reorder a table
     return { ...options, paths: { ...options.paths, ...paths }, stableTypeOrdering: true };
 }
@@ -228,12 +228,12 @@ export function members(framework: Framework, checker: ts.TypeChecker, type: ts.
     // being optional. A shape that is another component's props (Feedback's modal mode is a Modal) adds only what the
     // component declares itself; the rest is documented on that component's page.
     const shapes = type.isUnion() ? type.types : [type];
-    const directory = dirname(location.getSourceFile().fileName);
+    const directory = path.dirname(location.getSourceFile().fileName);
     const named = Map.groupBy(
         shapes.flatMap((shape) => checker.getPropertiesOfType(shape)),
         (symbol) => symbol.name
     );
-    const own = (symbol: ts.Symbol) => (symbol.declarations ?? []).some((declaration) => dirname(declaration.getSourceFile().fileName) === directory);
+    const own = (symbol: ts.Symbol) => (symbol.declarations ?? []).some((declaration) => path.dirname(declaration.getSourceFile().fileName) === directory);
     // `x-semi-*` attributes are markers the documentation site reads, not API
     return [...named]
         .filter(([name]) => !name.startsWith('x-semi-'))
@@ -293,13 +293,13 @@ function readDefaults(checker: ts.TypeChecker, file: ts.SourceFile, initializer?
     return defaults;
 }
 
-function componentApi(framework: Framework, program: ts.Program, path: string, name: string): ComponentApi {
+function componentApi(framework: Framework, program: ts.Program, filePath: string, name: string): ComponentApi {
     const checker = program.getTypeChecker();
-    const file = program.getSourceFile(path);
+    const file = program.getSourceFile(filePath);
     const component = file && exportedSymbol(checker, file, name);
-    if (!file || !component) throw new Error(`组件源文件没有导出 ${name}：${path}`);
+    if (!file || !component) throw new Error(`组件源文件没有导出 ${name}：${filePath}`);
     const [signature] = checker.getTypeOfSymbolAtLocation(component, file).getCallSignatures();
-    if (!signature) throw new Error(`导出 ${name} 不是组件：${path}`);
+    if (!signature) throw new Error(`导出 ${name} 不是组件：${filePath}`);
     const [parameter] = signature.getParameters();
     if (!parameter) return { props: [], methods: [] };
     const propsType = checker.getTypeOfSymbolAtLocation(parameter, file);
@@ -311,8 +311,8 @@ function componentApi(framework: Framework, program: ts.Program, path: string, n
 
 export function extractApis(framework: Framework, sources: string[]): ComponentApi[] {
     const targets = sources.map((source) => {
-        const [path, name = 'default'] = source.split('#');
-        return { path, name, config: findTsConfig(path) };
+        const [filePath, name = 'default'] = source.split('#');
+        return { path: filePath, name, config: findTsConfig(filePath) };
     });
     const programs = new Map<string, ts.Program>();
     const programOf = (config: string) =>
@@ -322,7 +322,7 @@ export function extractApis(framework: Framework, sources: string[]): ComponentA
                 options: programOptions(config),
             })
         );
-    return targets.map(({ path, name, config }) => componentApi(framework, programOf(config), path, name));
+    return targets.map(({ path: filePath, name, config }) => componentApi(framework, programOf(config), filePath, name));
 }
 
 export function renderApi(api: ComponentApi, description: ApiDescription, locale: Locale) {
@@ -340,7 +340,7 @@ export async function generateApis(framework: Framework, id: string, label: stri
     const entries = readApiEntries<ApiDescription>(id, pages);
     const apis = extractApis(
         framework,
-        entries.map((entry) => resolve(root, entry.description.source))
+        entries.map((entry) => path.resolve(root, entry.description.source))
     );
     const fragments = entries.flatMap((entry, index) => apiFragments(entry, id, (locale) => renderApi(apis[index], entry.description, locale)));
     await writeFragments(fragments, check, label);

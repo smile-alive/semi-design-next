@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import path from 'node:path';
 import { extractApi, ownProps, renderApi, type ApiDescription } from '#scripts/gen-vue-api.ts';
 import { apiType } from '#scripts/lib/api-table.ts';
 import { describe, expect, it } from 'vite-plus/test';
@@ -24,13 +24,13 @@ const meta = {
 
 describe('Vue API 生成', () => {
     it('真实 SFC 只提取显式 props，不把 @vue-ignore 的原生属性当组件 API', () => {
-        const source = resolve('website/src/lib/__tests__/fixtures/vue-api/attributes.vue');
+        const source = path.resolve('website/src/lib/__tests__/fixtures/vue-api/attributes.vue');
         const extracted = extractApi(source);
         expect(ownProps(extracted).map((prop) => prop.name)).toEqual(['label', 'id']);
     });
 
     it('泛型 SFC 也提取 defineExpose 的成员', () => {
-        const source = resolve('website/src/lib/__tests__/fixtures/vue-api/generic-expose.vue');
+        const source = path.resolve('website/src/lib/__tests__/fixtures/vue-api/generic-expose.vue');
         expect(extractApi(source).exposed).toEqual([{ name: 'reset', type: '(next?: T | undefined) => T | undefined' }]);
     });
 

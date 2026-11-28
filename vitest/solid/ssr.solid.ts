@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import type { JSX } from 'solid-js';
 import { renderToString } from 'solid-js/web';
 import { expect } from 'vite-plus/test';
@@ -31,10 +32,6 @@ export interface ServerRender {
     errors: unknown[];
 }
 
-function nextTask() {
-    return new Promise<void>((resolve) => setTimeout(resolve));
-}
-
 // renderToString disposes the root in a setTimeout, so cleanup that touches the DOM throws as an uncaught exception
 // there; in a real server that exception ends the Node process
 export async function renderServer(ssrCase: Pick<SsrCase, 'render' | 'setup'>): Promise<ServerRender> {
@@ -50,8 +47,9 @@ export async function renderServer(ssrCase: Pick<SsrCase, 'render' | 'setup'>): 
         } catch (error) {
             errors.push(error);
         }
-        await nextTask();
-        await nextTask();
+        // the first task runs the disposal (and its microtasks); the second catches a timer the disposal itself schedules
+        await delay();
+        await delay();
         return { html, errors };
     } finally {
         undo?.();
@@ -91,20 +89,9 @@ export async function expectServerCase(ssrCase: SsrCase) {
     }
 }
 
-// Value names a package entry re-exports with `export { ... } from`; `export type` blocks are skipped
-export function entryValueExports(source: string) {
-    return [...source.matchAll(/^export \{([^}]*)\} from /gm)].flatMap((match) =>
-        match[1]
-            .split(',')
-            .map((specifier) => specifier.trim())
-            .filter((specifier) => specifier && !specifier.startsWith('type '))
-            .map((specifier) => specifier.split(/\s+as\s+/).pop() ?? specifier)
-    );
-}
-
-// Every component export must be rendered by some case; `others` lists the value exports that are not components
-export function uncoveredExports(source: string, cases: SsrCase[], others: string[]) {
-    const exported = entryValueExports(source);
+// Every component export must be rendered by some case; `exported` is the entry's value export names and `others` lists
+// the ones that are not components
+export function uncoveredExports(exported: string[], cases: SsrCase[], others: string[]) {
     const covered = new Set(cases.flatMap((ssrCase) => ssrCase.covers));
     return {
         uncovered: exported.filter((name) => !others.includes(name) && !covered.has(name)),

@@ -7,13 +7,14 @@
 //   --update             rewrite size-budget.json from the current sizes
 //   Button Spin          print the size breakdown of single exports
 import { writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
+import { mapAsync } from 'es-toolkit';
 import { build, type Rolldown } from 'vite';
 import { readJson } from './lib/json.ts';
 import { root, website } from './lib/paths.ts';
-import { mapConcurrent } from './lib/pool.ts';
 import { progress } from './lib/progress.ts';
 
 const budgetFile = path.join(root, 'size-budget.json');
@@ -76,7 +77,8 @@ async function measure(name: string) {
 // CSS is part of what an app ships for the export; lazy chunks are not (they load on demand).
 async function measureBudgetSizes(exportNames: string[]) {
     const bar = progress('Measuring exports', exportNames.length);
-    const measured = await mapConcurrent(exportNames, bar.track(measure));
+    // es-toolkit's mapAsync is unbounded without an explicit concurrency
+    const measured = await mapAsync(exportNames, bar.track(measure), { concurrency: availableParallelism() });
     bar.done();
     return Object.fromEntries(exportNames.map((name, index) => [name, measured[index].js + measured[index].css]));
 }
@@ -93,25 +95,30 @@ function budgetViolations(sizes: Record<string, number>, budget: Record<string, 
     return [...overBudget, ...stale];
 }
 
-const { values: flags, positionals: names } = parseArgs({ options: { update: { type: 'boolean', default: false } }, allowPositionals: true });
+async function main() {
+    const { values: flags, positionals: names } = parseArgs({ options: { update: { type: 'boolean', default: false } }, allowPositionals: true });
 
-if (names.length) {
-    for (const name of names) {
-        const size = await measure(name);
-        console.log(`${name}: JS ${size.js} B (gzip); lazy JS ${size.lazy} B; CSS ${size.css} B`);
+    if (names.length) {
+        for (const name of names) {
+            const size = await measure(name);
+            console.log(`${name}: JS ${size.js} B (gzip); lazy JS ${size.lazy} B; CSS ${size.css} B`);
+        }
+        return;
     }
-} else {
     const exportNames = await runtimeExports();
     const sizes = await measureBudgetSizes(exportNames);
     if (flags.update) {
         writeFileSync(budgetFile, `${JSON.stringify(sizes, null, 4)}\n`);
         console.log(`size-budget.json: ${exportNames.length} entries`);
-    } else {
-        const violations = budgetViolations(sizes, readJson(budgetFile));
-        if (violations.length) {
-            console.error(violations.join('\n'));
-            process.exit(1);
-        }
-        console.log(`size: ${exportNames.length} entries within budget`);
+        return;
     }
+    const violations = budgetViolations(sizes, readJson(budgetFile));
+    if (violations.length) {
+        console.error(violations.join('\n'));
+        process.exitCode = 1;
+        return;
+    }
+    console.log(`size: ${exportNames.length} entries within budget`);
 }
+
+if (import.meta.main) await main();

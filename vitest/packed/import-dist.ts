@@ -8,18 +8,13 @@ import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 
-const [mode, exportsFile, ...distDirs] = process.argv.slice(2);
-assert.ok(mode === 'collect' || mode === 'rsc', 'mode is collect or rsc');
-const exportNames: Record<string, string[]> = mode === 'rsc' ? JSON.parse(fs.readFileSync(exportsFile, 'utf-8')) : {};
 const USE_CLIENT = /^["']use client["']/;
-let stubbed = 0;
 
 // A client reference can be passed along on the server but never called, written to or dotted into; React's own proxy
 // throws the same, apart from the metadata keys the runtime probes
-function clientReferenceSource(file: string) {
-    const names = exportNames[file];
-    assert.ok(names, `${file} was imported by the collect run`);
+function clientReferenceSource(file: string, names: string[]) {
     return [
         "const metadata = new Set(['then', '$$typeof', '$$id', '$$async', 'name', 'displayName', 'prototype', 'length']);",
         'const reference = (id) => new Proxy(function () {}, {',
@@ -38,48 +33,64 @@ function clientReferenceSource(file: string) {
     ].join('\n');
 }
 
-registerHooks({
-    load(url, context, nextLoad) {
-        // The Semi plugins own stylesheets in a bundler; Node cannot load them
-        if (url.endsWith('.css')) {
-            return { format: 'module', source: '', shortCircuit: true };
-        }
-        const loaded = nextLoad(url, context);
-        if (mode === 'rsc' && url.endsWith('.js') && USE_CLIENT.test(String(loaded.source).slice(0, 20))) {
-            stubbed++;
-            return { format: 'module', source: clientReferenceSource(fileURLToPath(url)), shortCircuit: true };
-        }
-        return loaded;
-    },
-});
+async function main() {
+    const {
+        positionals: [mode, exportsFile, ...distDirs],
+    } = parseArgs({ allowPositionals: true });
+    assert.ok(mode === 'collect' || mode === 'rsc', 'mode is collect or rsc');
+    assert.ok(exportsFile && distDirs.length > 0, 'usage: import-dist.ts <collect|rsc> <exports.json> <dist-dir>...');
+    const exportNames: Record<string, string[]> = mode === 'rsc' ? JSON.parse(fs.readFileSync(exportsFile, 'utf-8')) : {};
+    let stubbed = 0;
 
-const failures: string[] = [];
-let imported = 0;
-for (const distDir of distDirs) {
-    for (const relative of fs.globSync('**/*.js', { cwd: distDir }).toSorted()) {
-        const file = fs.realpathSync(path.join(distDir, relative));
-        try {
-            const namespace = await import(pathToFileURL(file).href);
-            exportNames[file] = Object.keys(namespace);
-            imported++;
-        } catch (error) {
-            failures.push(`${path.join(distDir, relative)}: ${error instanceof Error ? error.message : String(error)}`);
+    // Registered before the first dynamic import below, which is the first module the hooks must see
+    registerHooks({
+        load(url, context, nextLoad) {
+            // The Semi plugins own stylesheets in a bundler; Node cannot load them
+            if (url.endsWith('.css')) {
+                return { format: 'module', source: '', shortCircuit: true };
+            }
+            const loaded = nextLoad(url, context);
+            if (mode === 'rsc' && url.endsWith('.js') && USE_CLIENT.test(String(loaded.source).slice(0, 20))) {
+                stubbed++;
+                const file = fileURLToPath(url);
+                assert.ok(exportNames[file], `${file} was imported by the collect run`);
+                return { format: 'module', source: clientReferenceSource(file, exportNames[file]), shortCircuit: true };
+            }
+            return loaded;
+        },
+    });
+
+    const failures: string[] = [];
+    let imported = 0;
+    for (const distDir of distDirs) {
+        for (const relative of fs.globSync('**/*.js', { cwd: distDir }).toSorted()) {
+            const file = fs.realpathSync(path.join(distDir, relative));
+            try {
+                const namespace = await import(pathToFileURL(file).href);
+                exportNames[file] = Object.keys(namespace);
+                imported++;
+            } catch (error) {
+                failures.push(`${path.join(distDir, relative)}: ${error instanceof Error ? error.message : String(error)}`);
+            }
         }
     }
+    if (failures.length > 0) {
+        console.error(`${failures.length} of ${imported + failures.length} modules failed to import in ${mode} mode:\n${failures.slice(0, 20).join('\n')}`);
+        process.exitCode = 1;
+        return;
+    }
+    if (mode === 'collect') {
+        fs.writeFileSync(exportsFile, JSON.stringify(exportNames));
+    } else {
+        assert.ok(stubbed > 0, "the 'use client' modules were replaced by stubs");
+        const [stub] = Object.entries(exportNames).find(([file, names]) => names.includes('default') && USE_CLIENT.test(fs.readFileSync(file, 'utf-8'))) ?? [];
+        assert.ok(stub, "a 'use client' module with a default export exists");
+        const { default: reference } = await import(pathToFileURL(stub).href);
+        assert.throws(() => reference(), /from the server/, 'calling a client reference throws');
+        assert.throws(() => (reference as { Title: unknown }).Title, /Cannot access/, 'reading a property of a client reference throws');
+        assert.throws(() => Object.assign(reference, { Title: 1 }), /Cannot assign/, 'assigning to a client reference throws');
+    }
+    console.log(`${mode}: ${imported} modules imported${mode === 'rsc' ? `, ${stubbed} client references` : ''}`);
 }
-if (failures.length > 0) {
-    console.error(`${failures.length} of ${imported + failures.length} modules failed to import in ${mode} mode:\n${failures.slice(0, 20).join('\n')}`);
-    process.exit(1);
-}
-if (mode === 'collect') {
-    fs.writeFileSync(exportsFile, JSON.stringify(exportNames));
-} else {
-    assert.ok(stubbed > 0, "the 'use client' modules were replaced by stubs");
-    const [stub] = Object.entries(exportNames).find(([file, names]) => names.includes('default') && USE_CLIENT.test(fs.readFileSync(file, 'utf-8'))) ?? [];
-    assert.ok(stub, "a 'use client' module with a default export exists");
-    const { default: reference } = await import(pathToFileURL(stub).href);
-    assert.throws(() => reference(), /from the server/, 'calling a client reference throws');
-    assert.throws(() => (reference as { Title: unknown }).Title, /Cannot access/, 'reading a property of a client reference throws');
-    assert.throws(() => Object.assign(reference, { Title: 1 }), /Cannot assign/, 'assigning to a client reference throws');
-}
-console.log(`${mode}: ${imported} modules imported${mode === 'rsc' ? `, ${stubbed} client references` : ''}`);
+
+if (import.meta.main) await main();

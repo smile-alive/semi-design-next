@@ -8,6 +8,8 @@
 // unclassified (if, for, assignments, directives, return, await) is a barrier no statement crosses.
 // A blank line goes between groups, between functions, around multi-line statements and before a leading comment.
 import fs from 'node:fs';
+import { parseArgs } from 'node:util';
+import { once } from 'es-toolkit';
 import { parseSync } from 'vite/rolldown/utils';
 import { type Calls, type Group, GROUPS, semiCalls, type Sequence } from '../lint/component-order.ts';
 import { frameworks } from '../lint/index.ts';
@@ -19,16 +21,11 @@ type Span = Pick<Node, 'start' | 'end'>;
 // The exclude pathspec `:!*/__tests__/*` matched the tests locally but not on the CI runner's git
 const listed = (pathspecs: string[]) => gitFiles(...pathspecs).filter((file) => !file.includes('/__tests__/'));
 
-// `const [XxxContext, useXxx] = createContext(...)` names context readers that do not end in `Context`
-const contextReaders = new Set(
-    listed(['packages/*/src/*.ts', 'packages/*/src/*.tsx']).flatMap((file) =>
-        fs
-            .readFileSync(file, 'utf8')
-            .matchAll(/\[\s*\w+\s*,\s*(\w+)\s*\]\s*=\s*createContext\b/g)
-            .map((match) => match[1])
-            .toArray()
-    )
-);
+interface Run {
+    fix: boolean;
+    problems: string[];
+    fixedFiles: number;
+}
 
 const isFunction = (node: Node) => node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression' || node.type === 'FunctionDeclaration';
 
@@ -51,6 +48,29 @@ function calleeName(call: Node): string | undefined {
     return undefined;
 }
 
+// `const [XxxContext, useXxx] = createContext(...)` names context readers that do not end in `Context`; lazy because it reads every package source
+const contextReaders = once(
+    () =>
+        new Set(
+            listed(['packages/*/src/*.ts', 'packages/*/src/*.tsx']).flatMap((file) => {
+                const source = fs.readFileSync(file, 'utf8');
+                if (!source.includes('createContext')) return [];
+                const { program, errors } = parseSync(file, source);
+                if (errors.length) throw new Error(`${file}: parse error ${errors[0].message}`);
+                return (program.body as unknown as Node[]).flatMap((statement) => {
+                    const declaration = statement.type === 'ExportNamedDeclaration' ? (statement.declaration as Node | null) : statement;
+                    if (declaration?.type !== 'VariableDeclaration') return [];
+                    return (declaration.declarations as Node[]).flatMap((declarator) => {
+                        const id = declarator.id as Node;
+                        const init = declarator.init ? unwrap(declarator.init as Node) : undefined;
+                        const reader = id.type === 'ArrayPattern' ? (id.elements as (Node | null)[])[1] : undefined;
+                        return init?.type === 'CallExpression' && calleeName(init) === 'createContext' && reader?.type === 'Identifier' ? [reader.name as string] : [];
+                    });
+                });
+            })
+        )
+);
+
 function classifyCall(call: Node, declared: boolean, calls: Calls): [Group, Sequence?] | undefined {
     const name = calleeName(call);
     if (!name) return undefined;
@@ -58,7 +78,7 @@ function classifyCall(call: Node, declared: boolean, calls: Calls): [Group, Sequ
     if (semiCalls[name]) return semiCalls[name];
     // Svelte's createContext returns [get, set], so the second name contextReaders collects is the setter
     if (/^provide[A-Z]/.test(name) || /^set\w*Context$/.test(name)) return ['provide'];
-    if (contextReaders.has(name) || /^(use|require|get)\w*Context$/.test(name)) return ['context'];
+    if (contextReaders().has(name) || /^(use|require|get)\w*Context$/.test(name)) return ['context'];
     if (/^use[A-Z]/.test(name)) return [declared ? 'composable' : 'effect', 'opaque'];
     return undefined;
 }
@@ -310,31 +330,28 @@ function bodyEdits(source: string, comments: Span[], functions: [string, Node][]
     });
 }
 
-const fix = process.argv.includes('--fix');
-const problems: string[] = [];
-let fixedFiles = 0;
-
 function applyEdits(source: string, edits: Edit[]) {
     let next = source;
     for (const edit of edits.toSorted((a, b) => b.start - a.start)) next = next.slice(0, edit.start) + edit.ordered.text + next.slice(edit.end);
     return next;
 }
 
-function report(file: string, source: string, edits: Edit[]) {
+function report(run: Run, file: string, source: string, edits: Edit[]) {
     const changed = edits.filter((edit) => edit.ordered.text !== source.slice(edit.start, edit.end));
     if (!changed.length) return;
-    if (fix) {
+    if (run.fix) {
         fs.writeFileSync(file, applyEdits(source, changed));
-        fixedFiles++;
+        run.fixedFiles++;
         return;
     }
+    const { problems } = run;
     for (const { start, ordered, name } of changed) {
         const { misplaced } = ordered;
         problems.push(misplaced ? `${file}:${lineAt(source, misplaced.start)} ${name}: ${misplaced.group} statement belongs earlier` : `${file}:${lineAt(source, start)} ${name}: blank lines between groups and around multi-line statements`);
     }
 }
 
-function parse(file: string, source: string, parseName = file) {
+function parse(problems: string[], file: string, source: string, parseName = file) {
     const { program, comments, errors } = parseSync(parseName, source);
     if (errors.length) {
         problems.push(`${file}: parse error ${errors[0].message}`);
@@ -343,72 +360,72 @@ function parse(file: string, source: string, parseName = file) {
     return { program: program as unknown as Node, comments };
 }
 
-function componentEdits(file: string, source: string, calls: Calls) {
-    const parsed = parse(file, source);
+function componentEdits(problems: string[], file: string, source: string, calls: Calls) {
+    const parsed = parse(problems, file, source);
     if (!parsed) return [];
     return bodyEdits(source, parsed.comments, functionsNamed(parsed.program, /^[A-Z]/), calls);
 }
 
 /** What `--fix` writes for a file of capitalised component functions */
 export function fixComponents(file: string, source: string, calls: Calls) {
-    const known = problems.length;
-    const edits = componentEdits(file, source, calls);
-    if (problems.length > known) throw new Error(problems[known]);
+    const problems: string[] = [];
+    const edits = componentEdits(problems, file, source, calls);
+    if (problems.length) throw new Error(problems[0]);
     return applyEdits(source, edits);
 }
 
-function components(files: string[], calls: Calls) {
+function components(run: Run, files: string[], calls: Calls) {
     for (const file of files) {
         const source = fs.readFileSync(file, 'utf8');
-        report(file, source, componentEdits(file, source, calls));
+        report(run, file, source, componentEdits(run.problems, file, source, calls));
     }
 }
 
 // attribute values match whole: `generic="T extends Record<string, any>"` contains `>`
 const scriptOpen = /<script\b(?:\s+[^\s=>]+(?:="[^"]*"|='[^']*'|=[^\s>]+)?)*\s*>/g;
 
-function orderScript(file: string, source: string, open: RegExpExecArray, name: string, calls: Calls) {
+function orderScript(run: Run, file: string, source: string, open: RegExpExecArray, name: string, calls: Calls) {
     const start = open.index + open[0].length;
     const end = source.indexOf('</script>', start);
     const content = source.slice(start, end);
-    const parsed = parse(file, content, `${file}.ts`);
+    const parsed = parse(run.problems, file, content, `${file}.ts`);
     if (!parsed) return;
     const ordered = orderBody(content, parsed.program.body as Node[], parsed.comments, 0, content.length, new Set(), calls);
-    if (ordered) report(file, source, [{ start, end, ordered, name }]);
+    if (ordered) report(run, file, source, [{ start, end, ordered, name }]);
 }
 
-function scriptSetup(files: string[], calls: Calls) {
+function scriptSetup(run: Run, files: string[], calls: Calls) {
     for (const file of files) {
         const source = fs.readFileSync(file, 'utf8');
         if (!source.includes('<script')) continue;
         const open = new RegExp(scriptOpen).exec(source);
         if (!open || !/\ssetup\b/.test(open[0])) {
-            problems.push(`${file}: the first script block must be <script setup>`);
+            run.problems.push(`${file}: the first script block must be <script setup>`);
             continue;
         }
-        orderScript(file, source, open, '<script setup>', calls);
+        orderScript(run, file, source, open, '<script setup>', calls);
     }
 }
 
 // The instance script is the one without `module` (or Svelte 4's `context="module"`); a component without one has nothing to order
-function svelteScript(files: string[], calls: Calls) {
+function svelteScript(run: Run, files: string[], calls: Calls) {
     for (const file of files) {
         const source = fs.readFileSync(file, 'utf8');
         const open = source.matchAll(scriptOpen).find((match) => !/\s(?:module|context)\b/.test(match[0]));
         if (!open) continue;
         if (!/\slang=["']ts["']/.test(open[0])) {
-            problems.push(`${file}: the instance script must be <script lang="ts">`);
+            run.problems.push(`${file}: the instance script must be <script lang="ts">`);
             continue;
         }
-        orderScript(file, source, open, '<script>', calls);
+        orderScript(run, file, source, open, '<script>', calls);
     }
 }
 
 // Composables and defineComponent setups run inside a component's setup, so they take the <script setup> order
-function composables(files: string[], calls: Calls) {
+function composables(run: Run, files: string[], calls: Calls) {
     for (const file of files) {
         const source = fs.readFileSync(file, 'utf8');
-        const parsed = parse(file, source);
+        const parsed = parse(run.problems, file, source);
         if (!parsed) continue;
         const functions = functionsNamed(parsed.program, /^use[A-Z]/);
         // the search skips functions already taken, whose bodies would otherwise be rewritten twice
@@ -422,7 +439,7 @@ function composables(files: string[], calls: Calls) {
             children(node).forEach(search);
         };
         search(parsed.program);
-        report(file, source, bodyEdits(source, parsed.comments, functions, calls));
+        report(run, file, source, bodyEdits(source, parsed.comments, functions, calls));
     }
 }
 
@@ -431,20 +448,22 @@ function composables(files: string[], calls: Calls) {
 const handlers = { components, 'script-setup': scriptSetup, 'svelte-script': svelteScript, composables };
 
 function main() {
+    const run: Run = { fix: parseArgs({ options: { fix: { type: 'boolean', default: false } } }).values.fix, problems: [], fixedFiles: 0 };
+
     for (const framework of frameworks) {
         for (const { kind, pathspecs } of framework.componentOrder.targets) {
             const files = listed(pathspecs);
             console.log(`component-order ${framework.name.toLowerCase()} ${kind}: ${files.length} files`);
-            if (!files.length) problems.push(`${framework.name} ${kind}: no files match ${pathspecs.join(', ')}`);
-            handlers[kind](files, framework.componentOrder.calls);
+            if (!files.length) run.problems.push(`${framework.name} ${kind}: no files match ${pathspecs.join(', ')}`);
+            handlers[kind](run, files, framework.componentOrder.calls);
         }
     }
 
-    if (fix) console.log(`reordered ${fixedFiles} files`);
-    if (problems.length) {
-        console.error(problems.join('\n'));
+    if (run.fix) console.log(`reordered ${run.fixedFiles} files`);
+    if (run.problems.length) {
+        console.error(run.problems.join('\n'));
         console.error(`\nComponent statements go: ${GROUPS.slice(0, -2).join(', ')}, with a blank line between groups and around multi-line statements. ` + 'A statement stays below what it reads, order-sensitive calls keep their order, and other statements are barriers. Run `pnpm lint:component-order --fix`.');
-        process.exit(1);
+        process.exitCode = 1;
     }
 }
 
