@@ -1,0 +1,131 @@
+---
+frameworks: [react, vue, solid, svelte]
+title: AI Coding Assistants
+icon: doc-code
+order: 3
+brief: Point Claude Code, Cursor, Copilot and other coding agents at the Semi Design Next docs so they write code against the real API.
+---
+
+## Why agents need their own docs
+
+What coding agents remember is mostly upstream Semi Design (`@douyinfe/semi-ui`). Semi Design Next is not compatible with upstream: package names, some props, the controlled rules and theming all changed, so code an agent writes from memory often fails to install or behaves wrongly.
+
+Semi Design Next therefore generates English docs for agents, one set per framework, converted from the site pages and kept in sync with them. An agent reads the rules first, then the page of each component it uses, and writes code against the current API.
+
+## Where the docs are
+
+| Location               | Address                                               | Use it when                                                                               |
+| ---------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Inside the npm package | `node_modules/<package>/docs/llms.txt`                | The agent works in a local project; the docs match the installed version, so prefer these |
+| Site index             | https://semi-design-next.pages.dev/llms.txt           | The tool cannot read `node_modules`; the index links each framework's own index           |
+| Single site page       | Replace the trailing `/` of a page address with `.md` | You want to hand the agent one component's docs as a link                                 |
+
+For example, the React Button page is https://semi-design-next.pages.dev/en-US/react/basic/button/ and its Markdown is https://semi-design-next.pages.dev/en-US/react/basic/button.md .
+
+The UI, AI and icon packages each carry their own `docs/`:
+
+<Framework only="react">
+
+- `@fibrae/semi-ui-react/docs/llms.txt`: the rules and a page per component, plus `changes-from-semi.md` with the global changes from upstream.
+- `@fibrae/semi-ai-react/docs/llms.txt`: AI components such as Chat, AIChatInput and AIChatDialogue.
+- `@fibrae/semi-icons-react/docs/llms.txt`: icon usage, plus `icon-names.md` with every exported icon and illustration name.
+
+</Framework>
+
+<Framework only="vue">
+
+- `@fibrae/semi-ui-vue/docs/llms.txt`: the rules and a page per component, plus `changes-from-semi.md` with the global changes from upstream.
+- `@fibrae/semi-ai-vue/docs/llms.txt`: AI components such as Chat, AIChatInput and AIChatDialogue.
+- `@fibrae/semi-icons-vue/docs/llms.txt`: icon usage, plus `icon-names.md` with every exported icon and illustration name.
+
+</Framework>
+
+<Framework only="solid">
+
+- `@fibrae/semi-ui-solid/docs/llms.txt`: the rules and a page per component, plus `changes-from-semi.md` with the global changes from upstream.
+- `@fibrae/semi-ai-solid/docs/llms.txt`: AI components such as Chat, AIChatInput and AIChatDialogue.
+- `@fibrae/semi-icons-solid/docs/llms.txt`: icon usage, plus `icon-names.md` with every exported icon and illustration name.
+
+</Framework>
+
+<Framework only="svelte">
+
+- `@fibrae/semi-ui-svelte/docs/llms.txt`: the rules and a page per component, plus `changes-from-semi.md` with the global changes from upstream.
+- `@fibrae/semi-ai-svelte/docs/llms.txt`: AI components such as Chat, AIChatInput and AIChatDialogue.
+- `@fibrae/semi-icons-svelte/docs/llms.txt`: icon usage, plus `icon-names.md` with every exported icon and illustration name.
+
+</Framework>
+
+## What the docs contain
+
+`llms.txt` opens with usage rules covering what agents most often get wrong from upstream memory: package names and import paths, theming through `--semi-*` CSS variables, styling inner elements with `classNames` and `styles`, the controlled difference between `undefined` and `null`, the two built-in locales `zh_CN` and `en_US`, and the conventions of the current framework. A page list by category follows the rules.
+
+Each component page keeps only the current framework's content:
+
+- usage notes and the full source of this framework's demos, ready to run;
+- props, events and methods tables with types and defaults;
+- the component's theme token table;
+- at the end, the component's changes from Semi Design.
+
+Component pages are long; the rules tell the agent to search for `## API reference` or a prop name instead of reading a page whole.
+
+## Set it up in a project
+
+Add the snippet below to the project's agent rules file (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/` or `.github/copilot-instructions.md`) so the agent reads the docs before writing component code:
+
+<Framework only="react">
+
+```md
+## UI components
+
+This project uses Semi Design Next (`@fibrae/semi-ui-react`). It is not compatible with Semi Design (`@douyinfe/semi-ui`); do not write props from memory of Semi Design. Before writing component code, read the rules in `node_modules/@fibrae/semi-ui-react/docs/llms.txt`, then the page of every component you use. For AI components read `node_modules/@fibrae/semi-ai-react/docs/llms.txt`; use only icon names listed in `node_modules/@fibrae/semi-icons-react/docs/icon-names.md`.
+```
+
+</Framework>
+
+<Framework only="vue">
+
+```md
+## UI components
+
+This project uses Semi Design Next (`@fibrae/semi-ui-vue`). It is not compatible with Semi Design (`@douyinfe/semi-ui`); do not write props from memory of Semi Design. Before writing component code, read the rules in `node_modules/@fibrae/semi-ui-vue/docs/llms.txt`, then the page of every component you use. For AI components read `node_modules/@fibrae/semi-ai-vue/docs/llms.txt`; use only icon names listed in `node_modules/@fibrae/semi-icons-vue/docs/icon-names.md`.
+```
+
+</Framework>
+
+<Framework only="solid">
+
+```md
+## UI components
+
+This project uses Semi Design Next (`@fibrae/semi-ui-solid`). It is not compatible with Semi Design (`@douyinfe/semi-ui`); do not write props from memory of Semi Design. Before writing component code, read the rules in `node_modules/@fibrae/semi-ui-solid/docs/llms.txt`, then the page of every component you use. For AI components read `node_modules/@fibrae/semi-ai-solid/docs/llms.txt`; use only icon names listed in `node_modules/@fibrae/semi-icons-solid/docs/icon-names.md`.
+```
+
+</Framework>
+
+<Framework only="svelte">
+
+```md
+## UI components
+
+This project uses Semi Design Next (`@fibrae/semi-ui-svelte`). It is not compatible with Semi Design (`@douyinfe/semi-ui`); do not write props from memory of Semi Design. Before writing component code, read the rules in `node_modules/@fibrae/semi-ui-svelte/docs/llms.txt`, then the page of every component you use. For AI components read `node_modules/@fibrae/semi-ai-svelte/docs/llms.txt`; use only icon names listed in `node_modules/@fibrae/semi-icons-svelte/docs/icon-names.md`.
+```
+
+</Framework>
+
+Some tools skip `node_modules` when searching or indexing files, which is why the snippet gives full paths the agent can open directly. When the tool cannot read local files, replace the paths with the site's `llms.txt` address for your framework.
+
+## Descriptions in the type declarations
+
+Component props carry English JSDoc in the `.d.ts` files, taken from the API tables of the docs. Editors show it on hover and agents see it when they read the types, so the purpose of a prop is clear without opening the docs.
+
+<Framework only="vue">
+
+Events, slots and methods of Vue components are described only in the tables under `docs/`, not in the type declarations.
+
+</Framework>
+
+## Known limitations
+
+- The agent docs are English only, generated from the en-US pages.
+- The site serves only the latest version; when a project pins an older one, the `docs/` in the npm package is authoritative.
