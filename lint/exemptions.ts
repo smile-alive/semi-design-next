@@ -26,6 +26,11 @@ export const exemptions: Exemption[] = [
         files: ['lint/vue/eslint.ts'],
         off: ['no-restricted-imports'],
     },
+    // Reads a component's scripts with the Svelte parser; a *.svelte.ts name would make it a runes module
+    {
+        files: ['website/scripts/gen-svelte-api.ts'],
+        off: ['no-restricted-imports'],
+    },
     // Registers the Astro integration of each demo framework
     {
         files: ['website/astro.config.ts'],

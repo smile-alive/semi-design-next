@@ -9,85 +9,121 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { groupBy } from 'es-toolkit';
 import { transformSync } from 'oxc-transform-react';
-import ts from 'typescript';
+import { parseSync } from 'vite/rolldown/utils';
+import { children, type Node } from '../../scripts/lib/ast.ts';
 import { root } from '../../scripts/lib/paths.ts';
-
-type Fn = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction;
 
 const hookName = /^use([A-Z0-9]|$)/;
 const componentOrHookName = /^(use([A-Z0-9]|$)|[A-Z])/;
 
-const isFn = (node: ts.Node): node is Fn => ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node);
-const isJsx = (node: ts.Node) => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node);
-const isWrapper = (node: ts.CallExpression) => /^(React\.)?memo$/.test(node.expression.getText());
+const isFn = (node: Node) => node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression' || node.type === 'ArrowFunctionExpression';
+const isClass = (node: Node) => node.type === 'ClassDeclaration' || node.type === 'ClassExpression';
+const isJsx = (node: Node) => node.type === 'JSXElement' || node.type === 'JSXFragment';
+const identifierName = (node: Node | null | undefined) => (node?.type === 'Identifier' ? (node.name as string) : undefined);
 
-function isHookCall(node: ts.CallExpression) {
-    const callee = ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression;
-    return ts.isIdentifier(callee) && hookName.test(callee.text);
+// `foo` or `obj.foo` (non-computed) as the name being called
+function calleeName(callee: Node) {
+    return callee.type === 'MemberExpression' && !callee.computed ? identifierName(callee.property as Node) : identifierName(callee);
 }
 
-// The name the compiler keys on: the function's own, else its assigned variable or property, through memo()
-function nameOf(fn: Fn) {
-    if (!ts.isArrowFunction(fn) && fn.name) return fn.name.text;
-    let parent = fn.parent;
-    while (ts.isCallExpression(parent) && isWrapper(parent)) parent = parent.parent;
-    if ((ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent)) && ts.isIdentifier(parent.name)) {
-        return parent.name.text;
+class Source {
+    readonly #parents = new Map<Node, Node>();
+    readonly code: string;
+    readonly program: Node;
+
+    constructor(file: string, code: string) {
+        const { program, errors } = parseSync(file, code);
+        if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
+        this.code = code;
+        this.program = program as unknown as Node;
+        const link = (node: Node) => {
+            for (const child of children(node)) {
+                this.#parents.set(child, node);
+                link(child);
+            }
+        };
+        link(this.program);
     }
+
+    parent(node: Node) {
+        return this.#parents.get(node);
+    }
+
+    text(node: Node) {
+        return this.code.slice(node.start, node.end);
+    }
+}
+
+const isWrapper = (source: Source, node: Node) => node.type === 'CallExpression' && /^(React\.)?memo$/.test(source.text(node.callee as Node));
+
+// The name the compiler keys on: the function's own, else its assigned variable or property, through memo()
+function nameOf(source: Source, fn: Node) {
+    const own = identifierName(fn.id as Node | null);
+    if (own) return own;
+    let parent = source.parent(fn);
+    while (parent && isWrapper(source, parent)) parent = source.parent(parent);
+    if (parent?.type === 'VariableDeclarator') return identifierName(parent.id as Node);
+    // A method (`render() {}`) or accessor is not a component; only `key: function` and `key: () => ...` are
+    if (parent?.type === 'Property' && parent.kind === 'init' && !parent.method && !parent.computed) return identifierName(parent.key as Node);
     return undefined;
 }
 
 // A branch the compiler guards with its memo cache, such as `if ($[3] !== props)`
-function readsMemoCache(node: ts.Node): boolean {
-    if (ts.isElementAccessExpression(node) && ts.isIdentifier(node.expression) && /^\$\d*$/.test(node.expression.text)) {
-        return true;
-    }
-    return ts.forEachChild(node, readsMemoCache) ?? false;
+function readsMemoCache(node: Node) {
+    if (node.type === 'MemberExpression' && node.computed && /^\$\d*$/.test(identifierName(node.object as Node) ?? '')) return true;
+    return children(node).some(readsMemoCache);
 }
 
-function hasUseNoMemo(fn: Fn) {
-    if (!fn.body || !ts.isBlock(fn.body)) return false;
-    return fn.body.statements.some((statement) => ts.isExpressionStatement(statement) && ts.isStringLiteral(statement.expression) && statement.expression.text === 'use no memo');
+function hasUseNoMemo(fn: Node) {
+    const body = fn.body as Node | null;
+    if (body?.type !== 'BlockStatement') return false;
+    return (body.body as Node[]).some((statement) => {
+        const expression = statement.type === 'ExpressionStatement' ? (statement.expression as Node) : undefined;
+        return expression?.type === 'Literal' && expression.value === 'use no memo';
+    });
 }
 
-function scan(fn: Fn) {
+function scan(source: Source, fn: Node) {
     let hook = false;
     let jsx = false;
     let runtime = false;
     // Hooks the compiled output calls only on a memo cache miss, i.e. not on every render
     const cachedHooks: string[] = [];
-    const visit = (node: ts.Node, cached = false) => {
-        if (isFn(node) || ts.isClassLike(node)) return;
-        if (ts.isCallExpression(node)) {
-            if (isHookCall(node)) {
+    const visit = (node: Node, cached = false) => {
+        if (isFn(node) || isClass(node)) return;
+        if (node.type === 'CallExpression') {
+            const callee = node.callee as Node;
+            if (hookName.test(calleeName(callee) ?? '')) {
                 hook = true;
-                if (cached) cachedHooks.push(node.expression.getText());
+                if (cached) cachedHooks.push(source.text(callee));
             }
-            if (ts.isIdentifier(node.expression) && node.expression.text === '_c') runtime = true;
+            if (identifierName(callee) === '_c') runtime = true;
         }
         if (isJsx(node)) jsx = true;
-        if (ts.isIfStatement(node) && readsMemoCache(node.expression)) {
-            visit(node.expression, cached);
-            visit(node.thenStatement, true);
-            if (node.elseStatement) visit(node.elseStatement, true);
+        if (node.type === 'IfStatement' && readsMemoCache(node.test as Node)) {
+            visit(node.test as Node, cached);
+            visit(node.consequent as Node, true);
+            if (node.alternate) visit(node.alternate as Node, true);
             return;
         }
-        ts.forEachChild(node, (child) => visit(child, cached));
+        for (const child of children(node)) visit(child, cached);
     };
-    if (fn.body) visit(fn.body);
+    const body = fn.body as Node | null;
+    if (body) visit(body);
     return { hook, jsx, runtime, optOut: hasUseNoMemo(fn), cachedHooks };
 }
 
-function functions(code: string, kind: ts.ScriptKind) {
-    const found: { name: string; node: Fn; facts: ReturnType<typeof scan> }[] = [];
-    const visit = (node: ts.Node) => {
+function functions(file: string, code: string) {
+    const source = new Source(file, code);
+    const found: { name: string; node: Node; facts: ReturnType<typeof scan> }[] = [];
+    const visit = (node: Node) => {
         if (isFn(node)) {
-            const name = nameOf(node);
-            if (name && componentOrHookName.test(name)) found.push({ name, node, facts: scan(node) });
+            const name = nameOf(source, node);
+            if (name && componentOrHookName.test(name)) found.push({ name, node, facts: scan(source, node) });
         }
-        ts.forEachChild(node, visit);
+        for (const child of children(node)) visit(child);
     };
-    visit(ts.createSourceFile('file', code, ts.ScriptTarget.Latest, true, kind));
+    visit(source.program);
     return found;
 }
 
@@ -105,7 +141,7 @@ function defaultFiles() {
 function diagnosticsOf(errors: ReturnType<typeof transformSync>['errors'], source: string) {
     const bytes = Buffer.from(source);
     return errors.map((error) => {
-        // Oxc label offsets are UTF-8 bytes; the rest of this file indexes UTF-16 strings
+        // Oxc transform label offsets are UTF-8 bytes; the parser's node offsets and the rest of this file are UTF-16
         const byteStart = error.labels?.[0]?.start;
         const start = byteStart === undefined ? undefined : bytes.subarray(0, byteStart).toString('utf8').length;
         const line = start === undefined ? '?' : source.slice(0, start).split('\n').length;
@@ -119,16 +155,15 @@ function analyze(file: string) {
     const diagnostics = diagnosticsOf(result.errors, source);
 
     // Same-named functions match in source order; the compiler only adds `_`-prefixed helpers
-    const compiled = groupBy(functions(result.code, ts.ScriptKind.JS), (fn) => fn.name);
+    const compiled = groupBy(functions('output.jsx', result.code), (fn) => fn.name);
     const seen = new Map<string, number>();
 
     // `_c(n)` is emitted only when something is memoized; a bail-out always carries a diagnostic, which tells
     // "abandoned" from "nothing to memoize"
-    const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-    const all = functions(source, kind).map((fn) => {
+    const all = functions(file, source).map((fn) => {
         const index = seen.get(fn.name) ?? 0;
         seen.set(fn.name, index + 1);
-        const own = diagnostics.filter(({ start }) => start !== undefined && start >= fn.node.pos && start < fn.node.end);
+        const own = diagnostics.filter(({ start }) => start !== undefined && start >= fn.node.start && start < fn.node.end);
         const output = compiled[fn.name]?.[index]?.facts;
         return { ...fn, own, runtime: output?.runtime ?? false, cachedHooks: output?.cachedHooks ?? [] };
     });

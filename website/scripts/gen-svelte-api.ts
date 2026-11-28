@@ -3,6 +3,7 @@
 // Output: one MDX fragment per component and locale, exit code 1 on --check when a fragment is stale or missing
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'svelte/compiler';
 import ts from 'typescript';
 import { apiFragments, byName, readApiEntries, root, runCli, writeFragments } from './lib/api-table.ts';
 import { type ApiDescription, type ApiMember, type ComponentApi, type Framework, findTsConfig, isCallTo, members, moduleVariables, programOptions, readDefault, renderApi, unwrap } from './lib/ts-api.ts';
@@ -27,15 +28,17 @@ interface Script {
 // The `<script module>` and the instance `<script>` joined into one TypeScript module, so the checker sees the
 // destructured $props() with its annotation. Runes are undeclared there and type as errors, which extraction ignores.
 function readScript(filePath: string): Script {
-    const scripts = [...readFileSync(filePath, 'utf8').matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
-    const isModule = (attributes: string) => /\bmodule\b|context=["']module["']/.test(attributes);
-    const instance = scripts.filter((script) => !isModule(script[1]));
-    if (instance.length !== 1) throw new Error(`组件需要恰好一个实例 <script>：${filePath}`);
-    const head = scripts
-        .filter((script) => isModule(script[1]))
-        .map((script) => script[2] + '\n')
-        .join('');
-    return { instance: head.length, code: head + instance[0][2] };
+    const source = readFileSync(filePath, 'utf8');
+    // The compiler itself rejects a second instance or module script
+    const { module, instance } = parse(source, { filename: filePath, modern: true });
+    if (!instance) throw new Error(`组件需要一个实例 <script>：${filePath}`);
+    // Svelte types the script body as a plain ESTree Program, but its acorn nodes carry offsets
+    const content = (script: NonNullable<typeof instance>) => {
+        const { start, end } = script.content as typeof script.content & { start: number; end: number };
+        return source.slice(start, end);
+    };
+    const head = module ? `${content(module)}\n` : '';
+    return { instance: head.length, code: head + content(instance) };
 }
 
 function extract(checker: ts.TypeChecker, file: ts.SourceFile, script: Script, filePath: string): ComponentApi {
