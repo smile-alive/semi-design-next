@@ -376,7 +376,7 @@
         // as with the clear button, a tag going while it has the focus hands the focus to the combobox
         const tag = event?.currentTarget instanceof Element ? event.currentTarget.closest(`.${tagCssClasses.PREFIX}`) : null;
         if (tag && tag === FocusTrapHandle.getActiveElement(tag)) {
-            foundation.focus(undefined, false);
+            foundation.focus(false);
         }
         foundation.removeTag(option as BasicOptionProps);
     };

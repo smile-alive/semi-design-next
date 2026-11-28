@@ -259,6 +259,7 @@ export default class FormFoundation<E = unknown> extends BaseFoundation<BaseForm
                 }
                 reject(formErrors ?? errors);
             };
+            const settle = (result: unknown) => (isFormValidatorPassed(result) ? pass() : fail(result));
             let maybePromisedErrors;
             try {
                 maybePromisedErrors = validator(this.#data.values);
@@ -272,17 +273,17 @@ export default class FormFoundation<E = unknown> extends BaseFoundation<BaseForm
                     (result: unknown) => {
                         if (this.#isCancelled(epoch)) {
                             reject(this.#cancelError());
-                        } else if (isFormValidatorPassed(result)) {
-                            pass();
-                        } else {
-                            fail(result);
+                            return;
                         }
+                        settle(result);
                     },
                     (errors: unknown) => {
                         if (this.#isCancelled(epoch)) {
                             reject(this.#cancelError());
                             return;
                         }
+                        // a rejected validator leaves the form errors untouched, while a sync throw counts as a returned
+                        // result: it goes through fail, which overwrites them ({} unless it threw a plain object)
                         if (writes()) {
                             this.#autoScroll();
                         }
@@ -757,58 +758,57 @@ export default class FormFoundation<E = unknown> extends BaseFoundation<BaseForm
             skipRender: false,
             allowEmpty,
         };
-        let fieldValue = fieldState.value;
         // Without allowEmpty an empty string counts as undefined, so the field's key stays out of values
-        if (!allowEmpty && fieldValue === '') {
-            fieldValue = undefined;
-        }
+        const fieldValue = !allowEmpty && fieldState.value === '' ? undefined : fieldState.value;
 
-        if (!(registration.keepState && registered && !registration.inArrayField)) {
-            this.#updateStateValue(field, fieldValue, opts);
-            if (fieldState.error) {
-                this.#updateStateError(field, fieldState.error, opts);
-            } else if (!registered || registration.keepState) {
-                // A validation may have written this path before its field first mounted, or a kept ArrayField left it
-                // for its remounting rows. Under a leaf a path reads single messages, so an error on the parent (an
-                // array's minimum length) is not this field's.
-                const parentError = ObjectUtil.get(this.#data.errors, toPath(field).slice(0, -1));
-                const error = isErrorLeaf(parentError) ? undefined : ObjectUtil.get(this.#data.errors, field);
-                if (isErrorLeaf(error)) {
-                    this.#setFieldError(registration, error, { ...opts, skipRender: true });
-                }
+        // A remounting keepState field outside an ArrayField restores its saved state from formState instead of the
+        // initial value
+        const restoresSavedState = registration.keepState && registered && !registration.inArrayField;
+        if (restoresSavedState) {
+            if (ObjectUtil.has(this.#data.values, field)) {
+                const savedValue = ObjectUtil.get(this.#data.values, field);
+                // formState stays the source of truth; the forceUpdate gives its consumers a fresh snapshot
+                this.#updateStateValue(field, savedValue, opts);
+                // Sync the field snapshot without a second form update or callback.
+                this.#setFieldValue(registration, savedValue, { ...opts, skipRender: true });
+            } else {
+                this.#updateStateValue(field, fieldValue, opts);
             }
-            // a renamed row field carries its touched to the new path, as the rows' paths moved under it
-            if (fieldState.touched) {
-                this.#updateStateTouched(field, fieldState.touched, opts);
-            } else if (registration.keepState && ObjectUtil.get(this.#data.touched, field) === true) {
-                this.#setFieldTouched(registration, true, { ...opts, skipRender: true });
+
+            if (ObjectUtil.has(this.#data.errors, field)) {
+                const savedError = ObjectUtil.get(this.#data.errors, field);
+                this.#updateStateError(field, savedError, opts);
+                this.#setFieldError(registration, savedError, { ...opts, skipRender: true });
             }
-            this.#addToMountedArrayFields(field, allowEmpty);
+
+            if (ObjectUtil.has(this.#data.touched, field)) {
+                const savedTouched = ObjectUtil.get(this.#data.touched, field);
+                this.#updateStateTouched(field, savedTouched, opts);
+                this.#setFieldTouched(registration, savedTouched, { ...opts, skipRender: true });
+            }
             return;
         }
 
-        // A remounting keepState field restores its saved state from formState instead of the initial value
-        if (ObjectUtil.has(this.#data.values, field)) {
-            const savedValue = ObjectUtil.get(this.#data.values, field);
-            // formState stays the source of truth; the forceUpdate gives its consumers a fresh snapshot
-            this.#updateStateValue(field, savedValue, opts);
-            // Sync the field snapshot without a second form update or callback.
-            this.#setFieldValue(registration, savedValue, { ...opts, skipRender: true });
-        } else {
-            this.#updateStateValue(field, fieldValue, opts);
+        this.#updateStateValue(field, fieldValue, opts);
+        if (fieldState.error) {
+            this.#updateStateError(field, fieldState.error, opts);
+        } else if (!registered || registration.keepState) {
+            // A validation may have written this path before its field first mounted, or a kept ArrayField left it
+            // for its remounting rows. Under a leaf a path reads single messages, so an error on the parent (an
+            // array's minimum length) is not this field's.
+            const parentError = ObjectUtil.get(this.#data.errors, toPath(field).slice(0, -1));
+            const error = isErrorLeaf(parentError) ? undefined : ObjectUtil.get(this.#data.errors, field);
+            if (isErrorLeaf(error)) {
+                this.#setFieldError(registration, error, { ...opts, skipRender: true });
+            }
         }
-
-        if (ObjectUtil.has(this.#data.errors, field)) {
-            const savedError = ObjectUtil.get(this.#data.errors, field);
-            this.#updateStateError(field, savedError, opts);
-            this.#setFieldError(registration, savedError, { ...opts, skipRender: true });
+        // a renamed row field carries its touched to the new path, as the rows' paths moved under it
+        if (fieldState.touched) {
+            this.#updateStateTouched(field, fieldState.touched, opts);
+        } else if (registration.keepState && ObjectUtil.get(this.#data.touched, field) === true) {
+            this.#setFieldTouched(registration, true, { ...opts, skipRender: true });
         }
-
-        if (ObjectUtil.has(this.#data.touched, field)) {
-            const savedTouched = ObjectUtil.get(this.#data.touched, field);
-            this.#updateStateTouched(field, savedTouched, opts);
-            this.#setFieldTouched(registration, savedTouched, { ...opts, skipRender: true });
-        }
+        this.#addToMountedArrayFields(field, allowEmpty);
     };
 
     /**

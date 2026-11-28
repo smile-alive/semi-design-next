@@ -242,8 +242,8 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
             this.adapter.notifySelect(value, option);
             selections.set(value, option);
         }
+        this.#notifyChange(selections);
         if (this.isControlledComponent()) {
-            this.#notifyChange(selections);
             if (this.#isFilterable()) {
                 if (autoClearSearchValue) {
                     this.clearInput(event);
@@ -251,7 +251,6 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
                 this.#focusInput();
             }
         } else {
-            this.#notifyChange(selections);
             this.setState({ selections });
             this.updateOverflowItemCount();
             let { options } = this.getStates();
@@ -455,13 +454,11 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
                 if (length <= focusIndex) {
                     return;
                 }
-                if (visibleOptions && length) {
-                    const selectedOption = visibleOptions[focusIndex];
-                    if (selectedOption.data.disabled) {
-                        return;
-                    }
-                    this.onSelect(selectedOption, focusIndex, event);
+                const selectedOption = visibleOptions[focusIndex];
+                if (selectedOption.data.disabled) {
+                    return;
                 }
+                this.onSelect(selectedOption, focusIndex, event);
             } else {
                 this.close({ event });
             }
@@ -469,51 +466,25 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
     }
 
     #handleBackspaceKeyDown() {
-        if (this.#isMultiple()) {
-            const selections = this.#copySelections();
-            const { inputValue } = this.getStates();
-            const length = selections.size;
-            if (length && !inputValue) {
-                const keys = [...selections.keys()];
-                let index = length - 1;
-                let targetLabel = keys[index];
-                let targetItem = selections.get(targetLabel);
-                let isAllDisabled = false;
-                if (targetItem.disabled && index === 0) {
-                    return;
-                }
-                while (targetItem.disabled && index !== 0) {
-                    index = index - 1;
-                    targetLabel = keys[index];
-                    targetItem = selections.get(targetLabel);
-                    if (index == 0 && targetItem.disabled) {
-                        isAllDisabled = true;
-                    }
-                }
-                if (!isAllDisabled) {
-                    this.removeTag(targetItem);
-                }
-            }
+        if (!this.#isMultiple() || this.getState('inputValue')) {
+            return;
+        }
+        const target = [...this.getState('selections').values()].findLast((item) => !item.disabled);
+        if (target) {
+            this.removeTag(target);
         }
     }
 
+    // the value the caller holds for these selections: options or their values, an array when multiple
+    #toPropValue(selections: Map<any, any>) {
+        const withObject = this.getProp('onChangeWithObject');
+        const items = [...selections.values()].map((item) => (withObject ? item : item.value));
+        return this.#isMultiple() ? items : items[0];
+    }
+
     #notifyChange(selections: Map<any, any>) {
-        const { onChangeWithObject } = this.getProps();
-        const stateSelections = this.getState('selections');
-
-        const selectionsProps = [...selections.values()];
-        const isMultiple = this.#isMultiple();
-        const hasChange = this.#diffSelections(selections, stateSelections, isMultiple);
-
-        if (!hasChange) {
-            return;
-        }
-        if (onChangeWithObject) {
-            this.#notifyChangeWithObject(selections);
-        } else if (isMultiple) {
-            this.adapter.notifyChange(selectionsProps.map((props) => props.value));
-        } else {
-            this.adapter.notifyChange(selectionsProps[0]?.value);
+        if (this.#diffSelections(selections, this.getState('selections'), this.#isMultiple())) {
+            this.adapter.notifyChange(this.#toPropValue(selections));
         }
     }
 
@@ -524,15 +495,6 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
         const [option] = selections.values();
         const [oldOption] = oldSelections.values();
         return !isEqual(option?.value, oldOption?.value) || !isEqual(option?.label, oldOption?.label);
-    }
-
-    #notifyChangeWithObject(selections: Map<any, any>) {
-        const values = [...selections.values()];
-        if (!this.#isMultiple()) {
-            this.adapter.notifyChange(values[0]);
-        } else {
-            this.adapter.notifyChange(values);
-        }
     }
 
     #notifyBlur(e: unknown) {
@@ -648,10 +610,7 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
     }
 
     #handleOptionListChangeHadDefaultValue() {
-        const { onChangeWithObject } = this.getProps();
-        const items = [...this.getState('selections').values()].map((item) => (onChangeWithObject ? item : item.value));
-        const value = this.#isMultiple() ? items : items[0];
-        this.#update(value, this.#filterByKeyword(this.adapter.getOptionsFromChildren()));
+        this.#update(this.#toPropValue(this.getState('selections')), this.#filterByKeyword(this.adapter.getOptionsFromChildren()));
     }
 
     #handleValueChange(value: PropValue) {
@@ -736,46 +695,25 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
         this.#handleValueChange(this.getProp('value') as PropValue);
     }
 
-    focus = (optionsForOpen?: OptionRecord[], openDropdown?: boolean) => {
-        const isFilterable = this.#isFilterable();
-        const isMultiple = this.#isMultiple();
+    focus = (openDropdown = true) => {
         const { isOpen } = this.getStates();
-        const { searchPosition } = this.getProps();
-        const shouldOpenDropdown = openDropdown !== false;
-
+        const inTrigger = this.getProp('searchPosition') === strings.SEARCH_POSITION_TRIGGER;
         this.setState({ isFocus: true });
-
-        if (isFilterable) {
-            /**
-             * openDropdown false only refocuses the Select. With searchPosition='dropdown' the search input lives in
-             * the dropdown, so toggling the trigger input here would disturb tabIndex and focusability.
-             */
-            if (!shouldOpenDropdown) {
-                if (searchPosition === strings.SEARCH_POSITION_TRIGGER) {
-                    if (isMultiple) {
-                        this.#focusInput();
-                    } else {
-                        this.#toggle2SearchInput(true);
-                    }
-                } else {
-                    this.#focusTrigger();
-                }
-                return;
-            }
-
-            if (isMultiple) {
-                this.#focusInput();
-                if (!isOpen) {
-                    this.open(undefined, optionsForOpen);
-                }
-            } else {
-                this.#toggle2SearchInput(true);
-                if (!isOpen) {
-                    this.open(undefined, optionsForOpen);
-                }
-            }
-        } else {
+        /**
+         * openDropdown false only refocuses the Select. With searchPosition='dropdown' the search input lives in the
+         * dropdown, so toggling the trigger input here would disturb tabIndex and focusability.
+         */
+        if (!this.#isFilterable() || (!openDropdown && !inTrigger)) {
             this.#focusTrigger();
+            return;
+        }
+        if (this.#isMultiple()) {
+            this.#focusInput();
+        } else {
+            this.#toggle2SearchInput(true);
+        }
+        if (openDropdown && !isOpen) {
+            this.open();
         }
     };
 
@@ -804,16 +742,16 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
             return;
         } else if (!isOpen) {
             this.open();
-        } else if (isOpen && clickToHide) {
+        } else if (clickToHide) {
             this.close({ event: e });
-        } else if (isOpen && !clickToHide) {
+        } else {
             this.#focusInput();
         }
     };
 
-    open = (_acInput?: string, originalOptions?: OptionRecord[]) => {
+    open = () => {
         const isFilterable = this.#isFilterable();
-        let options = originalOptions || this.getState('options');
+        let options = this.getState('options');
         if (isFilterable) {
             const sugInput = '';
             options = this.#filterOption(options, sugInput).filter((item) => !item.create);
@@ -892,27 +830,20 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
 
     clearSelected = () => {
         const selections = new Map();
-        if (this.isControlledComponent()) {
-            this.#notifyChange(selections);
-            this.adapter.notifyClear();
-        } else {
-            this.#notifyChange(selections);
+        this.#notifyChange(selections);
+        if (!this.isControlledComponent()) {
             this.setState({ selections });
             this.#updateOptionsActiveStatus(selections);
-            this.adapter.notifyClear();
         }
+        this.adapter.notifyClear();
     };
 
     removeTag = (item: BasicOptionProps) => {
         const selections = this.#copySelections();
         selections.delete(item.value);
-
-        if (this.isControlledComponent()) {
-            this.adapter.notifyDeselect(item.value, item);
-            this.#notifyChange(selections);
-        } else {
-            this.adapter.notifyDeselect(item.value, item);
-            this.#notifyChange(selections);
+        this.adapter.notifyDeselect(item.value, item);
+        this.#notifyChange(selections);
+        if (!this.isControlledComponent()) {
             this.setState({ selections });
             this.updateOverflowItemCount();
             this.#updateOptionsActiveStatus(selections);
@@ -1032,7 +963,7 @@ export default class SelectFoundation<P extends SelectBaseProps = SelectBaseProp
         if (filter && searchPosition === strings.SEARCH_POSITION_TRIGGER) {
             this.clearInput(e);
         }
-        this.focus(undefined, false);
+        this.focus(false);
         this.clearSelected();
         // keeps this click from opening the dropdown
         e?.stopPropagation();

@@ -24,7 +24,7 @@ export interface AdjustPositionInput {
     triggerRect: AdjustRect;
     /** popup size, nothing is adjusted when width or height is 0 */
     wrapperRect: Pick<AdjustRect, 'width' | 'height'>;
-    containerRect: Pick<AdjustRect, 'left' | 'right' | 'top' | 'bottom'>;
+    /** The top layer's containing block is the viewport, so only the viewport is checked */
     viewport: { width: number; height: number };
     spacing: number | { x: number; y: number };
     margin: number | AdjustMargin;
@@ -50,25 +50,12 @@ function isTB(position: string) {
     return position.includes('top') || position.includes('bottom');
 }
 
-function isReverse(rowSpace: number, reverseSpace: number, size: number) {
-    return rowSpace < size && reverseSpace > size;
-}
-
 function isOverFlow(rowSpace: number, reverseSpace: number, size: number) {
     return rowSpace < size && reverseSpace < size;
 }
 
 function isHalfOverFlow(posSpace: number, negSpace: number, size: number) {
     return posSpace < size || negSpace < size;
-}
-
-/**
- * Judged on viewport and container together, the flip to the opposite side is allowed when, taking top->bottom:
- * 1. neither side of the viewport has enough room and the container is short above but not below
- * 2. the viewport is short above but not below
- */
-function shouldFlip(viewOverFlow: boolean, shouldReverseView: boolean, shouldReverseContainer: boolean) {
-    return (viewOverFlow && shouldReverseContainer) || shouldReverseView;
 }
 
 function reversePos(position: string, isVertical: boolean) {
@@ -87,7 +74,7 @@ function reversePos(position: string, isVertical: boolean) {
 }
 
 export function adjustPosition(input: AdjustPositionInput): AdjustPositionResult {
-    const { triggerRect, wrapperRect, containerRect, viewport, margin } = input;
+    const { triggerRect, wrapperRect, viewport, margin } = input;
     const { width: innerWidth, height: innerHeight } = viewport;
     let position = input.position;
 
@@ -141,26 +128,6 @@ export function adjustPosition(input: AdjustPositionInput): AdjustPositionResult
         const shouldReverseLeftOver = restClientLeft < wrapperRect.width && clientRight > wrapperRect.width;
         const shouldReverseRightOver = clientRight < wrapperRect.width && restClientLeft > wrapperRect.width;
 
-        const clientTopInContainer = clientTop - containerRect.top;
-        const clientLeftInContainer = clientLeft - containerRect.left;
-        const clientBottomInContainer = clientTopInContainer + triggerRect.height;
-        const clientRightInContainer = clientLeftInContainer + triggerRect.width;
-
-        const restClientBottomInContainer = containerRect.bottom - clientBottom;
-        const restClientRightInContainer = containerRect.right - clientRight;
-        const restClientTopInContainer = restClientBottomInContainer + triggerRect.height;
-        const restClientLeftInContainer = restClientRightInContainer + triggerRect.width;
-
-        const shouldContainerReverseTop = isReverse(clientTopInContainer - marginTop, restClientBottomInContainer - marginBottom, wrapperRect.height + spacing);
-        const shouldContainerReverseLeft = isReverse(clientLeftInContainer - marginLeft, restClientRightInContainer - marginRight, wrapperRect.width + spacing);
-        const shouldContainerReverseBottom = isReverse(restClientBottomInContainer - marginBottom, clientTopInContainer - marginTop, wrapperRect.height + spacing);
-        const shouldContainerReverseRight = isReverse(restClientRightInContainer - marginRight, clientLeftInContainer - marginLeft, wrapperRect.width + spacing);
-
-        const shouldContainerReverseTopSide = isReverse(restClientTopInContainer, clientBottomInContainer, wrapperRect.height + ano_spacing);
-        const shouldContainerReverseBottomSide = isReverse(clientBottomInContainer, restClientTopInContainer, wrapperRect.height + ano_spacing);
-        const shouldContainerReverseLeftSide = isReverse(restClientLeftInContainer, clientRightInContainer, wrapperRect.width + ano_spacing);
-        const shouldContainerReverseRightSide = isReverse(clientRightInContainer, restClientLeftInContainer, wrapperRect.width + ano_spacing);
-
         const halfHeight = triggerRect.height / 2;
         const halfWidth = triggerRect.width / 2;
         const isViewYOverFlow = isOverFlow(clientTop - marginTop, restClientBottom - marginBottom, wrapperRect.height + spacing);
@@ -170,120 +137,100 @@ export function adjustPosition(input: AdjustPositionInput): AdjustPositionResult
         const isViewYOverFlowSideHalf = isHalfOverFlow(clientBottom - halfHeight, restClientTop - halfHeight, (wrapperRect.height + ano_spacing) / 2);
         const isViewXOverFlowSideHalf = isHalfOverFlow(clientRight - halfWidth, restClientLeft - halfWidth, (wrapperRect.width + ano_spacing) / 2);
 
-        const isContainerYOverFlow = isOverFlow(clientTopInContainer - marginTop, restClientBottomInContainer - marginBottom, wrapperRect.height + spacing);
-        const isContainerXOverFlow = isOverFlow(clientLeftInContainer - marginLeft, restClientRightInContainer - marginRight, wrapperRect.width + spacing);
-        const isContainerYOverFlowSide = isOverFlow(clientBottomInContainer - marginTop, restClientTopInContainer - marginBottom, wrapperRect.height + spacing);
-        const isContainerXOverFlowSide = isOverFlow(clientRightInContainer - marginLeft, restClientLeftInContainer - marginRight, wrapperRect.width + spacing);
-        const isContainerYOverFlowSideHalf = isHalfOverFlow(clientBottomInContainer - halfHeight, restClientTopInContainer - halfHeight, (wrapperRect.height + ano_spacing) / 2);
-        const isContainerXOverFlowSideHalf = isHalfOverFlow(clientRightInContainer - halfWidth, restClientLeftInContainer - halfWidth, (wrapperRect.width + ano_spacing) / 2);
-
-        const shouldReverseTop = shouldFlip(isViewYOverFlow, shouldViewReverseTop, shouldContainerReverseTop);
-        const shouldReverseLeft = shouldFlip(isViewXOverFlow, shouldViewReverseLeft, shouldContainerReverseLeft);
-        const shouldReverseBottom = shouldFlip(isViewYOverFlow, shouldViewReverseBottom, shouldContainerReverseBottom);
-        const shouldReverseRight = shouldFlip(isViewXOverFlow, shouldViewReverseRight, shouldContainerReverseRight);
-
-        const shouldReverseTopSide = shouldFlip(isViewYOverFlowSide, shouldViewReverseTopSide, shouldContainerReverseTopSide);
-        const shouldReverseBottomSide = shouldFlip(isViewYOverFlowSide, shouldViewReverseBottomSide, shouldContainerReverseBottomSide);
-        const shouldReverseLeftSide = shouldFlip(isViewXOverFlowSide, shouldViewReverseLeftSide, shouldContainerReverseLeftSide);
-        const shouldReverseRightSide = shouldFlip(isViewXOverFlowSide, shouldViewReverseRightSide, shouldContainerReverseRightSide);
-
-        const isYOverFlowSideHalf = isViewYOverFlowSideHalf && isContainerYOverFlowSideHalf;
-        const isXOverFlowSideHalf = isViewXOverFlowSideHalf && isContainerXOverFlowSideHalf;
-
         switch (position) {
             case 'top':
-                if (shouldReverseTop) {
+                if (shouldViewReverseTop) {
                     position = reversePos(position, true);
                 }
-                if (isXOverFlowSideHalf && (shouldReverseLeftSide || shouldReverseRightSide)) {
-                    position = position.concat(shouldReverseLeftSide ? 'Right' : 'Left');
+                if (isViewXOverFlowSideHalf && (shouldViewReverseLeftSide || shouldViewReverseRightSide)) {
+                    position = position.concat(shouldViewReverseLeftSide ? 'Right' : 'Left');
                 }
                 break;
             case 'topLeft':
-                if (shouldReverseTop) {
+                if (shouldViewReverseTop) {
                     position = reversePos(position, true);
                 }
-                if (shouldReverseLeftSide && widthIsBigger) {
+                if (shouldViewReverseLeftSide && widthIsBigger) {
                     position = reversePos(position, false);
                 }
                 break;
             case 'topRight':
-                if (shouldReverseTop) {
+                if (shouldViewReverseTop) {
                     position = reversePos(position, true);
                 }
-                if (shouldReverseRightSide && widthIsBigger) {
+                if (shouldViewReverseRightSide && widthIsBigger) {
                     position = reversePos(position, false);
                 }
                 break;
             case 'left':
-                if (shouldReverseLeft) {
+                if (shouldViewReverseLeft) {
                     position = reversePos(position, false);
                 }
-                if (isYOverFlowSideHalf && (shouldReverseTopSide || shouldReverseBottomSide)) {
-                    position = position.concat(shouldReverseTopSide ? 'Bottom' : 'Top');
+                if (isViewYOverFlowSideHalf && (shouldViewReverseTopSide || shouldViewReverseBottomSide)) {
+                    position = position.concat(shouldViewReverseTopSide ? 'Bottom' : 'Top');
                 }
                 break;
             case 'leftTop':
-                if (shouldReverseLeft) {
+                if (shouldViewReverseLeft) {
                     position = reversePos(position, false);
                 }
-                if (shouldReverseTopSide && heightIsBigger) {
+                if (shouldViewReverseTopSide && heightIsBigger) {
                     position = reversePos(position, true);
                 }
                 break;
             case 'leftBottom':
-                if (shouldReverseLeft) {
+                if (shouldViewReverseLeft) {
                     position = reversePos(position, false);
                 }
-                if (shouldReverseBottomSide && heightIsBigger) {
+                if (shouldViewReverseBottomSide && heightIsBigger) {
                     position = reversePos(position, true);
                 }
                 break;
             case 'bottom':
-                if (shouldReverseBottom) {
+                if (shouldViewReverseBottom) {
                     position = reversePos(position, true);
                 }
-                if (isXOverFlowSideHalf && (shouldReverseLeftSide || shouldReverseRightSide)) {
-                    position = position.concat(shouldReverseLeftSide ? 'Right' : 'Left');
+                if (isViewXOverFlowSideHalf && (shouldViewReverseLeftSide || shouldViewReverseRightSide)) {
+                    position = position.concat(shouldViewReverseLeftSide ? 'Right' : 'Left');
                 }
                 break;
             case 'bottomLeft':
-                if (shouldReverseBottom) {
+                if (shouldViewReverseBottom) {
                     position = reversePos(position, true);
                 }
-                if (shouldReverseLeftSide && widthIsBigger) {
+                if (shouldViewReverseLeftSide && widthIsBigger) {
                     position = reversePos(position, false);
                 }
                 break;
             case 'bottomRight':
-                if (shouldReverseBottom) {
+                if (shouldViewReverseBottom) {
                     position = reversePos(position, true);
                 }
-                if (shouldReverseRightSide && widthIsBigger) {
+                if (shouldViewReverseRightSide && widthIsBigger) {
                     position = reversePos(position, false);
                 }
                 break;
             case 'right':
-                if (shouldReverseRight) {
+                if (shouldViewReverseRight) {
                     position = reversePos(position, false);
                 }
-                if (isYOverFlowSideHalf && (shouldReverseTopSide || shouldReverseBottomSide)) {
-                    position = position.concat(shouldReverseTopSide ? 'Bottom' : 'Top');
+                if (isViewYOverFlowSideHalf && (shouldViewReverseTopSide || shouldViewReverseBottomSide)) {
+                    position = position.concat(shouldViewReverseTopSide ? 'Bottom' : 'Top');
                 }
                 break;
             case 'rightTop':
-                if (shouldReverseRight) {
+                if (shouldViewReverseRight) {
                     position = reversePos(position, false);
                 }
-                if (shouldReverseTopSide && heightIsBigger) {
+                if (shouldViewReverseTopSide && heightIsBigger) {
                     position = reversePos(position, true);
                 }
                 break;
             case 'rightBottom':
-                if (shouldReverseRight) {
+                if (shouldViewReverseRight) {
                     position = reversePos(position, false);
                 }
-                if (shouldReverseBottomSide && heightIsBigger) {
+                if (shouldViewReverseBottomSide && heightIsBigger) {
                     position = reversePos(position, true);
                 }
                 break;
@@ -324,21 +271,21 @@ export function adjustPosition(input: AdjustPositionInput): AdjustPositionResult
         }
 
         if (isTB(position)) {
-            isHeightOverFlow = isViewYOverFlow && isContainerYOverFlow;
+            isHeightOverFlow = isViewYOverFlow;
             // If clientRight or restClientRight less than 0, means that the left and right parts of the trigger are blocked
             // Then the display of the wrapper will also be affected, make width overflow to offset the wrapper
             if (position === 'top' || position === 'bottom') {
-                isWidthOverFlow = (isViewXOverFlowSideHalf && isContainerXOverFlowSideHalf) || clientRight < 0 || restClientRight < 0;
+                isWidthOverFlow = isViewXOverFlowSideHalf || clientRight < 0 || restClientRight < 0;
             } else {
-                isWidthOverFlow = (isViewXOverFlowSide && isContainerXOverFlowSide) || clientRight < 0 || restClientRight < 0;
+                isWidthOverFlow = isViewXOverFlowSide || clientRight < 0 || restClientRight < 0;
             }
         }
         if (isLR(position)) {
-            isWidthOverFlow = isViewXOverFlow && isContainerXOverFlow;
+            isWidthOverFlow = isViewXOverFlow;
             if (position === 'left' || position === 'right') {
-                isHeightOverFlow = (isViewYOverFlowSideHalf && isContainerYOverFlowSideHalf) || clientTop < 0 || restClientTop < 0;
+                isHeightOverFlow = isViewYOverFlowSideHalf || clientTop < 0 || restClientTop < 0;
             } else {
-                isHeightOverFlow = (isViewYOverFlowSide && isContainerYOverFlowSide) || clientTop < 0 || restClientTop < 0;
+                isHeightOverFlow = isViewYOverFlowSide || clientTop < 0 || restClientTop < 0;
             }
         }
     }

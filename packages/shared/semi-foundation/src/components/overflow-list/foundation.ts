@@ -147,6 +147,24 @@ export default class OverflowListFoundation<P extends OverflowListBaseProps = Ov
         this.setState({ visibleState: new Map() });
     }
 
+    /** How many of `keys`, in order, fit the container (`keys.length` means all); null while an item has not reported its width */
+    #countFitting(keys: ItemKey[], containerWidth: number, overflowWidth: number): number | null {
+        let width = 0;
+        for (const [index, key] of keys.entries()) {
+            const size = this.#itemSizes.get(key);
+            if (size === undefined) {
+                return null;
+            }
+            width += size;
+            // the overflow node's width (kept from its last render) counts against every item but the last
+            const isLast = index === keys.length - 1;
+            if (width + (isLast ? 0 : overflowWidth) > containerWidth) {
+                return index;
+            }
+        }
+        return keys.length;
+    }
+
     protected isScrollMode() {
         const { renderMode } = this.getProps();
         return renderMode === 'scroll';
@@ -298,58 +316,31 @@ export default class OverflowListFoundation<P extends OverflowListBaseProps = Ov
     };
 
     handleCollapseOverflow = () => {
-        const { minVisibleItems, collapseFrom, itemKey } = this.getProps();
+        const { items, minVisibleItems, collapseFrom, itemKey } = this.getProps();
         const { overflowWidth, containerWidth } = this.getStates();
-        const { items } = this.getProps();
-        let itemWidths = 0,
-            _pivot = 0;
-        let overflowed = false;
-        // nothing is measured, so the loop below cannot settle the list and it would stay hidden
-        if (items.length === 0) {
-            this.#updateView({ overflowStatus: 'normal', pivot: -1, visible: items, overflow: [] });
+        const isCollapseFromStart = collapseFrom === Boundary.START;
+        // widths are summed in collapse order, not in the order the table received them: items that keep their key are not reported again
+        const keys = OverflowListFoundation.getItemKeys(items, itemKey);
+        const fitting = this.#countFitting(isCollapseFromStart ? keys.toReversed() : keys, containerWidth, overflowWidth);
+        if (fitting === null) {
+            // not measured yet: leave the list calculating until every item reports
+            return;
+        }
+        // an empty list lands here too (pivot -1), so it settles instead of staying hidden
+        if (fitting === items.length) {
+            this.#updateView({ overflowStatus: 'normal', pivot: items.length - 1, visible: items, overflow: [] });
             this.#notifyOverflow([]);
             return;
         }
-        // widths are summed in collapse order, not in the order the table received them: items that keep their key are not reported again
-        const keys = OverflowListFoundation.getItemKeys(items, itemKey);
-        for (const key of collapseFrom === Boundary.START ? keys.toReversed() : keys) {
-            const size = this.#itemSizes.get(key);
-            if (size === undefined) {
-                // not measured yet: leave the list calculating until every item reports
-                return;
-            }
-            itemWidths += size;
-            // the overflow node's width (kept from its last render) counts against every item but the last
-            const isLast = _pivot === items.length - 1;
-            if (itemWidths + (isLast ? 0 : overflowWidth) > containerWidth) {
-                overflowed = true;
-                break;
-            }
-            if (isLast) {
-                this.#updateView({
-                    overflowStatus: 'normal',
-                    pivot: items.length - 1,
-                    visible: items,
-                    overflow: [],
-                });
-                this.#notifyOverflow([]);
-                break;
-            }
-            _pivot++;
-        }
-        if (overflowed) {
-            const pivot = Math.max(minVisibleItems, _pivot);
-            const isCollapseFromStart = collapseFrom === Boundary.START;
-            const visible = isCollapseFromStart ? this.getReversedItems().slice(0, pivot).toReversed() : items.slice(0, pivot);
-            const overflow = isCollapseFromStart ? this.getReversedItems().slice(pivot).toReversed() : items.slice(pivot);
-            this.#updateView({
-                overflowStatus: 'overflowed',
-                pivot: pivot,
-                visible,
-                overflow,
-            });
-            this.#notifyOverflow(overflow);
-            return;
-        }
+        const pivot = Math.max(minVisibleItems, fitting);
+        const visible = isCollapseFromStart ? this.getReversedItems().slice(0, pivot).toReversed() : items.slice(0, pivot);
+        const overflow = isCollapseFromStart ? this.getReversedItems().slice(pivot).toReversed() : items.slice(pivot);
+        this.#updateView({
+            overflowStatus: 'overflowed',
+            pivot: pivot,
+            visible,
+            overflow,
+        });
+        this.#notifyOverflow(overflow);
     };
 }

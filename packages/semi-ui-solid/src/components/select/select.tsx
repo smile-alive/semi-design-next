@@ -638,7 +638,7 @@ function SelectControl(all: SelectBodyProps & { inGroup?: InputGroupContextValue
         batch(() => {
             // a tag going while it has the focus hands the focus to the combobox
             if (tag && tag === FocusTrapHandle.getActiveElement(tag)) {
-                foundation.focus(undefined, false);
+                foundation.focus(false);
             }
             foundation.removeTag(option as BasicOptionProps);
         });

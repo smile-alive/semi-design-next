@@ -9,7 +9,8 @@ import type { JSONModel } from './json-model';
 export class FoldingModel {
     #jsonModel: JSONModel;
     #regions: FoldingRegions | null = null;
-    #hiddenRangeModel: HiddenRangeModel;
+    // Set in the same callback as #regions, so it alone tells whether the worker's first foldRange reply has arrived
+    #hiddenRangeModel: HiddenRangeModel | null = null;
     #jsonWorkerManager: JsonWorkerManager = getJsonWorkerManager();
     #emitter: Emitter<GlobalEvents> = getEmitter();
 
@@ -21,6 +22,7 @@ export class FoldingModel {
             this.#hiddenRangeModel?.notifyChangeModelContent(e);
         });
 
+        // the worker answers in request order, so the foldRange sent above settles before any validate result
         this.#emitter.on('problemsChanged', () => {
             void this.#jsonWorkerManager.foldRange().then((ranges) => {
                 const newRegions = FoldingRegions.fromFoldRanges(ranges);
@@ -103,31 +105,30 @@ export class FoldingModel {
     }
 
     isCollapsed(lineNumber: number) {
-        if (!this.#regions) return false;
+        if (!this.#hiddenRangeModel) return false;
         const index = this.#regions.findRange(lineNumber);
         const region = this.#regions.toRegion(index);
         return region && region.isCollapsed;
     }
 
     isLineCollapsed(lineNumber: number) {
-        if (!this.#regions) return false;
-        return this.#hiddenRangeModel.isHiddenLine(lineNumber);
+        return this.#hiddenRangeModel?.isHiddenLine(lineNumber) ?? false;
     }
 
     isFoldable(lineNumber: number) {
-        if (!this.#regions) return false;
+        if (!this.#hiddenRangeModel) return false;
         const index = this.#regions.findRange(lineNumber);
         const region = this.#regions.toRegion(index);
         return region && region.startLineNumber === lineNumber;
     }
 
     getVisibleLineCount() {
-        if (!this.#regions || !this.#hiddenRangeModel) return this.#jsonModel.getLineCount();
+        if (!this.#hiddenRangeModel) return this.#jsonModel.getLineCount();
         return this.#jsonModel.getLineCount() - this.#hiddenRangeModel.getHiddenLineCount();
     }
 
     getActualLineNumber(visibleLineNumber: number) {
-        if (!this.#regions || !this.#hiddenRangeModel) return visibleLineNumber;
+        if (!this.#hiddenRangeModel) return visibleLineNumber;
 
         let actualLine = visibleLineNumber;
         const hiddenRanges = this.#hiddenRangeModel.hiddenRanges;
@@ -142,7 +143,7 @@ export class FoldingModel {
     }
 
     getNextVisibleLine(actualLineNumber: number) {
-        if (!this.#regions || !this.#hiddenRangeModel) return actualLineNumber + 1;
+        if (!this.#hiddenRangeModel) return actualLineNumber + 1;
         let nextLine = actualLineNumber + 1;
         const hiddenRanges = this.#hiddenRangeModel.hiddenRanges;
         const containingRange = this.#hiddenRangeModel.findRange(nextLine, hiddenRanges);
@@ -153,7 +154,7 @@ export class FoldingModel {
     }
 
     getRegionAtLine(lineNumber: number): FoldingRegion | null {
-        if (this.#regions) {
+        if (this.#hiddenRangeModel) {
             const index = this.#regions.findRange(lineNumber);
             if (index >= 0) {
                 return this.#regions.toRegion(index);

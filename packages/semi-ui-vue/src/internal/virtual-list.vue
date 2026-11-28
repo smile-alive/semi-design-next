@@ -2,6 +2,7 @@
     import { computed, useTemplateRef, watch, type CSSProperties } from 'vue';
     import { useVirtualizer, type Rect } from '@tanstack/vue-virtual';
     import { toCssLength } from '@fibrae/semi-foundation/utils/dom';
+    import { resolveSmartAlign } from '@fibrae/semi-foundation/utils/smart-align';
     import SlotFragment from '../base/slot-fragment';
 
     export type VirtualListAlign = 'auto' | 'smart' | 'center' | 'end' | 'start';
@@ -127,13 +128,13 @@
         scrollToItem: (index, align = 'auto') =>
             request(() => {
                 const instance = virtualizer.value;
-                let resolved: 'auto' | 'center' | 'end' | 'start' = align === 'smart' ? 'auto' : align;
+                let resolved: 'auto' | 'center' | 'end' | 'start';
                 if (align === 'smart') {
                     const [atStart = 0] = instance.getOffsetForIndex(index, 'start') ?? [];
                     const [atEnd = 0] = instance.getOffsetForIndex(index, 'end') ?? [];
-                    const offset = scroller.value?.scrollTop ?? 0;
-                    const viewport = instance.scrollRect?.height ?? 0;
-                    resolved = offset >= atEnd - viewport && offset <= atStart + viewport ? 'auto' : 'center';
+                    resolved = resolveSmartAlign({ offset: scroller.value?.scrollTop ?? 0, viewport: instance.scrollRect?.height ?? 0, atStart, atEnd });
+                } else {
+                    resolved = align;
                 }
                 instance.scrollToIndex(index, { align: resolved });
             }),

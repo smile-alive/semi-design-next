@@ -2,6 +2,7 @@ import { type JSX, type ValidComponent, For, createEffect, createMemo, on, onCle
 import { Dynamic } from 'solid-js/web';
 import { type Rect, type VirtualItem, createVirtualizer } from '@tanstack/solid-virtual';
 import { toCssLength } from '@fibrae/semi-foundation/utils/dom';
+import { resolveSmartAlign } from '@fibrae/semi-foundation/utils/smart-align';
 import type { ElementProps } from '../base/element-props';
 import useWatch from '../primitives/use-watch';
 import mergeRefs from '../utils/merge-refs';
@@ -176,13 +177,13 @@ export default function VirtualList<T>(props: VirtualListProps<T>) {
         scrollTo: (offset) => request(() => virtualizer.scrollToOffset(offset)),
         scrollToItem: (index, align = 'auto') =>
             request(() => {
-                let resolved: 'auto' | 'center' | 'end' | 'start' = align === 'smart' ? 'auto' : align;
+                let resolved: 'auto' | 'center' | 'end' | 'start';
                 if (align === 'smart') {
                     const [atStart = 0] = virtualizer.getOffsetForIndex(index, 'start') ?? [];
                     const [atEnd = 0] = virtualizer.getOffsetForIndex(index, 'end') ?? [];
-                    const offset = scroller?.scrollTop ?? 0;
-                    const viewport = virtualizer.scrollRect?.height ?? 0;
-                    resolved = offset >= atEnd - viewport && offset <= atStart + viewport ? 'auto' : 'center';
+                    resolved = resolveSmartAlign({ offset: scroller?.scrollTop ?? 0, viewport: virtualizer.scrollRect?.height ?? 0, atStart, atEnd });
+                } else {
+                    resolved = align;
                 }
                 virtualizer.scrollToIndex(index, { align: resolved });
             }),

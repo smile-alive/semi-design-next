@@ -169,7 +169,7 @@ function isImageFile(file: File) {
 
 export default class UploadFoundation<P extends UploadBaseProps = UploadBaseProps, S extends UploadBaseState = UploadBaseState, E extends UploadDragEvent = UploadDragEvent> extends BaseFoundation<UploadAdapter<P, S, E>, P, S> {
     // Every objectURL this instance created, by uid: a controlled fileList cannot say which urls the foundation owns
-    #localUrls: Record<string, string> = {};
+    #localUrls = new Map<string, string>();
     // Only for a controlled fileList, whose prop is still the old list until the parent's commit: a later async
     // beforeUpload result of the same batch builds on this list instead of that stale prop
     #latestFileList: Array<BaseFileItem> | null = null;
@@ -181,9 +181,8 @@ export default class UploadFoundation<P extends UploadBaseProps = UploadBaseProp
 
     #syncLocalUrlsFromFileList() {
         const fileList = this.getFileList();
-        const next: Record<string, string> = {};
+        this.#localUrls = new Map();
         if (!Array.isArray(fileList)) {
-            this.#localUrls = {};
             return;
         }
         fileList.forEach((item: any) => {
@@ -191,39 +190,23 @@ export default class UploadFoundation<P extends UploadBaseProps = UploadBaseProp
             const url = item && item.url;
             const fileInstance = item && item.fileInstance;
             if (uid && typeof url === 'string' && url.startsWith('blob:') && fileInstance instanceof File) {
-                next[uid] = url;
+                this.#localUrls.set(uid, url);
             }
         });
-        this.#localUrls = next;
     }
 
     #releaseFileUrl(uid: string) {
-        if (!uid) {
-            return;
+        const url = this.#localUrls.get(uid);
+        if (url) {
+            URL.revokeObjectURL(url);
+            this.#localUrls.delete(uid);
         }
-        const url = this.#localUrls && this.#localUrls[uid];
-        if (!url) {
-            return;
-        }
-        this.#releaseBlob(url);
-        const next = { ...this.#localUrls };
-        delete next[uid];
-        this.#localUrls = next;
     }
 
     // Only for truly removed files; unmount must not revoke (see destroy)
     #releaseAllFileUrls() {
-        const localUrls = this.#localUrls;
-        if (!localUrls || typeof localUrls !== 'object') {
-            return;
-        }
-        Object.keys(localUrls).forEach((uid) => {
-            const url = localUrls[uid];
-            if (url) {
-                this.#releaseBlob(url);
-            }
-        });
-        this.#localUrls = {};
+        this.#localUrls.forEach((url) => URL.revokeObjectURL(url));
+        this.#localUrls.clear();
     }
 
     #getFileIndex(file: CustomFile | BaseFileItem, fileList: Array<BaseFileItem>) {
@@ -231,20 +214,10 @@ export default class UploadFoundation<P extends UploadBaseProps = UploadBaseProp
     }
 
     #createURL(fileInstance: CustomFile, uid: string) {
+        this.#releaseFileUrl(uid);
         const url = URL.createObjectURL(fileInstance);
-        const next = { ...this.#localUrls };
-        if (uid && next[uid] && next[uid] !== url) {
-            this.#releaseBlob(next[uid]);
-        }
-        if (uid) {
-            next[uid] = url;
-        }
-        this.#localUrls = next;
+        this.#localUrls.set(uid, url);
         return url;
-    }
-
-    #releaseBlob(url: string) {
-        URL.revokeObjectURL(url);
     }
 
     #updateFileListInternal(newFileList: Array<BaseFileItem>, callback?: () => void) {

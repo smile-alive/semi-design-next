@@ -249,19 +249,10 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
         }
     }
 
-    #updateValueAndInput(value: Date | Array<Date>, forceUpdateValue?: boolean, input?: string) {
-        let _value: Array<Date>;
-        if (forceUpdateValue || value) {
-            if (!Array.isArray(value)) {
-                _value = value ? [value] : [];
-            } else {
-                _value = value;
-            }
-
-            const changedDates = this.#getChangedDates(_value);
-            if (!this.isControlledComponent() && !this.#someDateDisabled(changedDates, _value) && !this.#needConfirm() && this.#isValueCommittable(_value)) {
-                this.setState({ value: _value });
-            }
+    #updateValueAndInput(value: Date[], input?: string) {
+        const changedDates = this.#getChangedDates(value);
+        if (!this.isControlledComponent() && !this.#someDateDisabled(changedDates, value) && !this.#needConfirm() && this.#isValueCommittable(value)) {
+            this.setState({ value });
         }
         this.setState({ inputValue: input });
     }
@@ -900,7 +891,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
         const { value: stateValue } = this.getStates();
         this.#updateCachedSelectedValueFromInput(input);
         if ((result && result.length) || input === '') {
-            this.#updateValueAndInput(result, input === '', input);
+            this.#updateValueAndInput(result, input);
             const changedDates = this.#getChangedDates(result);
             if (!this.#someDateDisabled(changedDates, result)) {
                 if (!isSameValue(result, stateValue)) {
@@ -978,7 +969,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
         const value: Date[] = [];
         const inputValue = '';
         if (!this.isControlledComponent('value')) {
-            this.#updateValueAndInput(value, true, inputValue);
+            this.#updateValueAndInput(value, inputValue);
             this.#setInsetInputValue(null);
             this.#resetCachedSelectedValue(value);
         }
@@ -1069,7 +1060,7 @@ export default class DatePickerFoundation extends BaseFoundation<DatePickerAdapt
                 this.#setInsetInputValue(insetInputValue);
             } else {
                 if (!controlled) {
-                    this.#updateValueAndInput(dates, true, inputValue);
+                    this.#updateValueAndInput(dates, inputValue);
                     this.#setInsetInputValue(insetInputValue);
                 }
                 if (!isSameValue(value, stateValue)) {

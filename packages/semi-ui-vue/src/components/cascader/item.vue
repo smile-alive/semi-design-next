@@ -69,13 +69,7 @@
     const columns = computed(() => (props.searchable || isEmpty.value ? [] : getColumns(props.data as CascaderEntity[], props.activeKeys)));
     const results = computed(() => (props.searchable ? (props.data as SearchData[]) : []));
 
-    const isDisabled = (item: CascaderEntity | SearchData) => Boolean(item.data.disabled || ('disabled' in item && item.disabled));
-
-    const handleClick = (event: MouseEvent, item: CascaderEntity | SearchData) => {
-        if (!isDisabled(item)) {
-            emit('itemClick', event, item);
-        }
-    };
+    const handleClick = (event: MouseEvent, item: CascaderEntity | SearchData) => emit('itemClick', event, item);
 
     const handleHover = (event: MouseEvent, item: CascaderEntity) => {
         if (!item.data.disabled && props.showNext === strings.SHOW_NEXT_BY_HOVER) {

@@ -7,6 +7,7 @@
     import type { HTMLAttributes } from 'svelte/elements';
     import { type Rect, createVirtualizer } from '@tanstack/svelte-virtual';
     import { toCssLength } from '@fibrae/semi-foundation/utils/dom';
+    import { resolveSmartAlign } from '@fibrae/semi-foundation/utils/smart-align';
 
     interface VirtualListProps extends Omit<HTMLAttributes<HTMLDivElement>, 'children'> {
         /** Viewport height in pixels; the rows in view are computed from it, not measured */
@@ -93,13 +94,13 @@
     /** Scrolls the row into view; `smart` scrolls the least when the row is within a viewport of view, else centers it */
     export function scrollToItem(index: number, align: VirtualListAlign = 'auto') {
         const instance = $virtualizer;
-        let resolved: 'auto' | 'center' | 'end' | 'start' = align === 'smart' ? 'auto' : align;
+        let resolved: 'auto' | 'center' | 'end' | 'start';
         if (align === 'smart') {
             const [atStart = 0] = instance.getOffsetForIndex(index, 'start') ?? [];
             const [atEnd = 0] = instance.getOffsetForIndex(index, 'end') ?? [];
-            const offset = scroller?.scrollTop ?? 0;
-            const viewport = instance.scrollRect?.height ?? 0;
-            resolved = offset >= atEnd - viewport && offset <= atStart + viewport ? 'auto' : 'center';
+            resolved = resolveSmartAlign({ offset: scroller?.scrollTop ?? 0, viewport: instance.scrollRect?.height ?? 0, atStart, atEnd });
+        } else {
+            resolved = align;
         }
         instance.scrollToIndex(index, { align: resolved });
     }

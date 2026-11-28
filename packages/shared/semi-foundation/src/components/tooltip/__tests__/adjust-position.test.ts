@@ -18,7 +18,6 @@ const run = (position: string, triggerRect: AdjustRect, overrides: Partial<Adjus
         position,
         triggerRect,
         wrapperRect: { width: 100, height: 50 },
-        containerRect: { left: 0, top: 0, right: 400, bottom: 300 },
         viewport: { width: 400, height: 300 },
         spacing: 8,
         margin: 0,
@@ -26,7 +25,7 @@ const run = (position: string, triggerRect: AdjustRect, overrides: Partial<Adjus
     });
 
 describe('adjustPosition: 12 个方位在各个溢出组合下的翻转', () => {
-    // Viewport 400×300, popup 100×50, spacing 8, margin 0, container equals viewport, trigger 20×20.
+    // Viewport 400×300, popup 100×50, spacing 8, margin 0, trigger 20×20.
     // Vertical need is 50 + 8 = 58, horizontal need is 100 + 8 = 108.
     // Rules:
     // 1. top family: flips to bottom when space above < 58 and below > 58; bottom family is symmetric.
@@ -206,11 +205,7 @@ describe('adjustPosition: 阈值附近差 1px', () => {
         [88, 'top'],
         [89, 'bottom'],
     ])('top: 视口高 %i 时反向空间刚好够不够，为 %s', (height, expected) => {
-        const result = run('top', rect(190, 10, 20, 20), {
-            viewport: { width: 400, height },
-            containerRect: { left: 0, top: 0, right: 400, bottom: height },
-        });
-        expect(result.position).toBe(expected);
+        expect(run('top', rect(190, 10, 20, 20), { viewport: { width: 400, height } }).position).toBe(expected);
     });
 
     it.each([
@@ -282,26 +277,6 @@ describe('adjustPosition: 阈值附近差 1px', () => {
     });
 });
 
-describe('adjustPosition: 容器与视口一起判断', () => {
-    // Viewport 400×120, trigger (190,50)-(210,70): above 50 < 58 and below 120 - 70 = 50 < 58, neither viewport side fits
-    const trigger = rect(190, 50, 20, 20);
-    const shortViewport = { viewport: { width: 400, height: 120 } };
-
-    it('视口两侧都放不下，容器下方有空间时翻到 bottom', () => {
-        expect(run('top', trigger, { ...shortViewport, containerRect: { left: 0, top: 0, right: 400, bottom: 300 } }).position).toBe('bottom');
-    });
-
-    it('视口两侧都放不下，容器也没有空间时保持 top 并标记溢出', () => {
-        expect(run('top', trigger, { ...shortViewport, containerRect: { left: 0, top: 0, right: 400, bottom: 120 } })).toEqual({ position: 'top', isHeightOverFlow: true, isWidthOverFlow: false });
-    });
-
-    it('视口空间足够时，容器反向有空间也不翻转', () => {
-        // Container (100,100)-(300,260), trigger (190,150): inside the container above 50 < 58 and below 260 - 170 = 90 > 58,
-        // but the viewport has 150 above, so no flip is needed
-        expect(run('top', rect(190, 150, 20, 20), { containerRect: { left: 100, top: 100, right: 300, bottom: 260 } }).position).toBe('top');
-    });
-});
-
 describe('adjustPosition: 旧 Cypress 用例 adjustPosIfNeed (视口 400×200)', () => {
     // Four Tag groups (topLeft/top/topRight, leftTop/left/leftBottom, rightTop/right/rightBottom,
     // bottomLeft/bottom/bottomRight) with a two-line popup.
@@ -319,13 +294,11 @@ describe('adjustPosition: 旧 Cypress 用例 adjustPosIfNeed (视口 400×200)',
         const leftCol = [p + 24, p + 56, p + 88].map((y) => rect(p + 40, y, 36, 24));
         const rightCol = [p + 24, p + 56, p + 88].map((y) => rect(p + 220, y, 36, 24));
         const bottomRow = [p + 80, p + 124, p + 168].map((x) => rect(x, p + 120, 36, 24));
-        // Container is body: content height plus vertical padding
-        const containerRect = { left: 0, top: 0, right: 400, bottom: 2 * p + 144 };
-        return { topRow, leftCol, rightCol, bottomRow, containerRect };
+        return { topRow, leftCol, rightCol, bottomRow };
     };
 
     describe.each([[16], [0]])('Storybook 内边距 %ipx', (padding) => {
-        const { topRow, leftCol, rightCol, bottomRow, containerRect } = layout(padding);
+        const { topRow, leftCol, rightCol, bottomRow } = layout(padding);
         const cases: [string, AdjustRect, string][] = [
             // Top row: above padding + 0 <= 16 < 64, below 200 - 24 - padding >= 160 > 64 -> top family flips to bottom family;
             // horizontally restClientLeft >= 232 > 200, so no edge realignment
@@ -352,7 +325,6 @@ describe('adjustPosition: 旧 Cypress 用例 adjustPosIfNeed (视口 400×200)',
                 position,
                 triggerRect,
                 wrapperRect,
-                containerRect,
                 viewport,
                 spacing: 8,
                 margin: 0,
