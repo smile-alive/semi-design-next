@@ -406,15 +406,20 @@ describe('Feedback', () => {
         expect(submit()).toBeDisabled();
     });
 
-    it('popup：okButtonProps.loading 与内置挂起态任一为真即显示加载态', async () => {
+    it('popup：okButtonProps.loading 给定时优先，缺省时跟随内置挂起态', async () => {
         let resolve: () => void;
         const onOk = vi.fn<() => Promise<void>>(() => new Promise<void>((r) => (resolve = r)));
         const loadingCls = `${BASE_CLASS_PREFIX}-button-loading`;
-        const { rerender } = render(<Feedback okButtonProps={{ loading: false }} visible onOk={onOk} />);
+        const first = render(<Feedback visible onOk={onOk} />);
         fireEvent.click(screen.getByText('😃'));
         fireEvent.click(submit());
         expect(submit()).toHaveClass(loadingCls);
         await act(async () => resolve());
+        expect(submit()).not.toHaveClass(loadingCls);
+        first.unmount();
+        const { rerender } = render(<Feedback okButtonProps={{ loading: false }} visible onOk={onOk} />);
+        fireEvent.click(screen.getByText('😃'));
+        fireEvent.click(submit());
         expect(submit()).not.toHaveClass(loadingCls);
         rerender(<Feedback okButtonProps={{ loading: true, disabled: false }} visible onOk={onOk} />);
         expect(submit()).toHaveClass(loadingCls);

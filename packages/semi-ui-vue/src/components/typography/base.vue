@@ -183,7 +183,7 @@
     };
 
     const activateLink = (e: KeyboardEvent) => {
-        if (!e.defaultPrevented && e.key === 'Enter') (e.currentTarget as HTMLElement).click();
+        if (!e.defaultPrevented && e.key === 'Enter' && e.target === e.currentTarget) (e.currentTarget as HTMLElement).click();
     };
 
     const decorations = () => {

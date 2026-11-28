@@ -9,7 +9,7 @@
     import { slotNodes, type KeyedNode } from '../../utils/index';
     import useConfig from '../config-provider/use-config';
     import useLocale from '../locale/use-locale';
-    import type { CarouselEmits, CarouselHandle, CarouselProps, CarouselSlots } from './interface';
+    import type { ArrowButton, CarouselEmits, CarouselHandle, CarouselProps, CarouselSlots } from './interface';
 
     type Foundation = CarouselFoundation<CarouselProps>;
     type Adapter = CarouselAdapter<CarouselProps>;
@@ -144,6 +144,9 @@
     // children with readable text name the button; arrowProps.*.props can set `aria-label` instead
     const arrowLabel = (slot: (() => VNode[]) | undefined, fallback: string) => (hasReadableText(slot?.()) ? undefined : fallback);
 
+    // A caller's onClick replaces the built-in switch; class and style from the caller merge onto the built-in ones in the template
+    const arrowAttrs = (own: ArrowButton['props'], builtIn: () => void) => ({ ...own, onClick: own?.onClick ?? builtIn });
+
     useKeepAliveFoundation(foundation);
 
     onMounted(() => {
@@ -197,12 +200,12 @@
                 </div>
             </div>
             <div v-if="props.showArrow && slides.length > 1" :class="[arrow, `${arrow}-${props.theme}`, { [`${arrow}-hover`]: props.arrowType === 'hover' }, props.classNames?.arrows]" :style="props.styles?.arrows">
-                <!-- arrowProps goes after the built-in aria-label so that its name wins; class and onClick merge -->
-                <button :aria-label="arrowLabel($slots.leftArrow, i18n.locale.prev)" :class="[`${arrow}-prev`, `${arrow}-${props.theme}`, props.classNames?.prevArrow]" :style="props.styles?.prevArrow" type="button" v-bind="props.arrowProps?.leftArrow?.props" x-semi-prop="leftArrow" @click="foundation.prev">
+                <!-- arrowProps goes after the built-in aria-label so that its name wins; its class and style are added to the built-in ones and its onClick replaces the built-in switch -->
+                <button :aria-label="arrowLabel($slots.leftArrow, i18n.locale.prev)" :class="[`${arrow}-prev`, `${arrow}-${props.theme}`, props.classNames?.prevArrow]" :style="props.styles?.prevArrow" type="button" v-bind="arrowAttrs(props.arrowProps?.leftArrow?.props, foundation.prev)" x-semi-prop="leftArrow">
                     <slot v-if="$slots.leftArrow" name="leftArrow" />
                     <IconChevronLeft v-else size="inherit" />
                 </button>
-                <button :aria-label="arrowLabel($slots.rightArrow, i18n.locale.next)" :class="[`${arrow}-next`, `${arrow}-${props.theme}`, props.classNames?.nextArrow]" :style="props.styles?.nextArrow" type="button" v-bind="props.arrowProps?.rightArrow?.props" x-semi-prop="rightArrow" @click="foundation.next">
+                <button :aria-label="arrowLabel($slots.rightArrow, i18n.locale.next)" :class="[`${arrow}-next`, `${arrow}-${props.theme}`, props.classNames?.nextArrow]" :style="props.styles?.nextArrow" type="button" v-bind="arrowAttrs(props.arrowProps?.rightArrow?.props, foundation.next)" x-semi-prop="rightArrow">
                     <slot v-if="$slots.rightArrow" name="rightArrow" />
                     <IconChevronRight v-else size="inherit" />
                 </button>

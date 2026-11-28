@@ -383,12 +383,11 @@ export default function Base({
         if (typeof renderTooltip === 'function') {
             node = overflowed ? renderTooltip(children, content) : content;
         } else if (isPopoverTooltip(tooltip)) {
-            node = overflowed ? (
-                <Popover content={children} position="top" {...opts}>
+            // switched by `condition`, like the Tooltip below, so the root is not remounted when the overflow changes
+            node = (
+                <Popover content={children} position="top" {...opts} condition={overflowed && opts?.condition !== false}>
                     <TooltipTrigger {...contentProps} focusable={focusable} />
                 </Popover>
-            ) : (
-                content
             );
         } else {
             // switched by `condition` so the root is not remounted when the overflow changes

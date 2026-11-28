@@ -42,7 +42,7 @@ export default function TagGroup(rawProps: TagGroupProps) {
             },
             get tagKey() {
                 const { tagKey, children } = entry().tag;
-                return tagKey || (children ?? entry().index);
+                return tagKey ?? children ?? entry().index;
             },
             onClose(tagChildren: JSX.Element, event: TagCloseEvent, tagKey?: string | number) {
                 entry().tag.onClose?.(tagChildren, event, tagKey);

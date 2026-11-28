@@ -672,7 +672,7 @@ describe('Feedback', () => {
             expect(order).toEqual(['click', 'cancel']);
         });
 
-        it.each(['popup', 'modal'] as const)('%s：使用方 loading 与内置挂起态任一为真则加载', async (mode) => {
+        it.each(['popup', 'modal'] as const)('%s：使用方传 loading 时覆盖内置挂起态，不传时自动显示', async (mode) => {
             let resolve!: () => void;
             const onOk = vi.fn<() => Promise<void>>(() => new Promise<void>((r) => (resolve = r)));
             const view = await renderFeedback({
@@ -686,9 +686,8 @@ describe('Feedback', () => {
             await userEvent.click(screen.getByText('😃'));
             expect(submit()).not.toHaveClass(`${BASE_CLASS_PREFIX}-button-loading`);
             await userEvent.click(submit());
-            expect(submit()).toHaveClass(`${BASE_CLASS_PREFIX}-button-loading`);
+            expect(submit()).not.toHaveClass(`${BASE_CLASS_PREFIX}-button-loading`);
             resolve();
-            await waitFor(() => expect(submit()).not.toHaveClass(`${BASE_CLASS_PREFIX}-button-loading`));
             await update(view, { okButtonProps: { loading: true, disabled: false } });
             expect(submit()).toHaveClass(`${BASE_CLASS_PREFIX}-button-loading`);
         });

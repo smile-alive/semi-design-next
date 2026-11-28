@@ -13,17 +13,17 @@
     const props = defineProps<StepProps & /* @vue-ignore */ ElementProps<'div', keyof StepProps>>();
     const slots = defineSlots<StepSlots>();
 
-    const steps = useStepsContext();
+    const steps = useStepsContext('Step');
     const position = useStepItemContext();
 
-    const item = useStepItem(() => Boolean(steps?.view.value.clickable));
+    const item = useStepItem(() => steps.view.value.clickable);
 
     const prefixCls = stepsClasses.ITEM;
     const statusIcons = { error: IconAlertCircle, finish: IconTickCircle, warning: IconAlertTriangle };
     const basicIconSize = { small: 'large', default: 'extra-large' } as const;
 
     const view = computed(() => {
-        if (!steps || !position) return undefined;
+        if (!position) return undefined;
         const { current, initial, status } = steps.view.value;
         const { index, total } = position.value;
         const stepNumber = initial + index;
@@ -45,7 +45,7 @@
 
     const change = (event: MouseEvent) => {
         // a click on a control inside title or description is that control's own, not a step switch
-        if (view.value && (event.target as Element).closest(focusableSelector) === event.currentTarget) steps?.change(view.value.stepNumber);
+        if (view.value && (event.target as Element).closest(focusableSelector) === event.currentTarget) steps.change(view.value.stepNumber);
     };
 
     const showIcon = () => !slots.icon || hasSlotContent(slots.icon);

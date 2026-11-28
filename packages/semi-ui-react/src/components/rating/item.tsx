@@ -8,6 +8,7 @@ import type { ArrayElement } from '@fibrae/semi-foundation/utils';
 import '@fibrae/semi-foundation/components/rating/rating.scss';
 import { IconStar } from '@fibrae/semi-icons-react';
 import type { BaseProps } from '../../base/index';
+import { hasContent } from '../../utils/index';
 import useLocale from '../locale/use-locale';
 
 export interface RatingItemHandle {
@@ -65,7 +66,7 @@ export default function Item(props: RatingItemProps) {
 
     const sizeStyle = isCustomSize ? { width: size, height: size, fontSize: size } : {};
     const iconSize = isCustomSize ? 'inherit' : size === 'small' ? 'default' : 'extra-large';
-    const content = character || <IconStar style={{ display: 'block' }} size={iconSize} />;
+    const content = hasContent(character) ? character : <IconStar style={{ display: 'block' }} size={iconSize} />;
     const isEmpty = index === count;
     const starWrapCls = clsx(`${prefixCls}-wrapper`, { [`${prefixCls}-disabled`]: disabled });
 

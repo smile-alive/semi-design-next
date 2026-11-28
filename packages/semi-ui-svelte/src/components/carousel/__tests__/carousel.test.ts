@@ -685,7 +685,7 @@ describe('Svelte Carousel', () => {
             expect(screen.getByRole('button', { name: 'Go on' })).toBeInTheDocument();
         });
 
-        it('arrowProps 的 class 叠加、onclick 与内置切换都执行，且 onclick 在前', async () => {
+        it('arrowProps 的 class 叠加在内置类之后，onclick 替换内置切换', async () => {
             const calls: string[] = [];
             const { container } = render(Arrows, {
                 props: { left: 'text', arrowProps: { leftArrow: { props: { class: 'custom-left' } }, rightArrow: { props: { onclick: () => calls.push('click') } } } },
@@ -695,7 +695,7 @@ describe('Svelte Carousel', () => {
             expect(prev).toHaveTextContent(/^Back$/);
             await userEvent.click(screen.getByRole('button', { name: zh_CN.Carousel.next }));
             expect(calls).toEqual(['click']);
-            expect(getActive(container)).toHaveTextContent(/^index1$/);
+            expect(getActive(container)).toHaveTextContent(/^index0$/);
         });
 
         it('箭头按钮以 snippet 名标注 x-semi-prop', () => {

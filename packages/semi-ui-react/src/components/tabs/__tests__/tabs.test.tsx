@@ -898,10 +898,10 @@ describe('Tabs 行为', () => {
         expect(ref.current).toBe(getBar());
     });
 
-    it('Tabs 外部的 TabItem 没有悬空的 id 或 aria-controls', () => {
-        render(<Tabs.TabItem itemKey="a" tab="A" />);
-        expect(tab('A')).not.toHaveAttribute('id');
-        expect(tab('A')).not.toHaveAttribute('aria-controls');
+    it('Tabs 外部的 TabItem 抛出必须在 Tabs 内使用的错误', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        expect(() => render(<Tabs.TabItem itemKey="a" tab="A" />)).toThrow('must be used inside Tabs');
+        error.mockRestore();
     });
 
     it('ref 指向根 div 和面板 div', () => {
@@ -1046,10 +1046,7 @@ describe('Tabs 批 6 修复', () => {
         expect(onTabClose).not.toHaveBeenCalled();
     });
 
-    it('TabItem 未传 deleteTabItem 时：Tabs 外点击关闭图标不抛错，renderTabBar 内经 context 关闭', async () => {
-        const { unmount } = render(<Tabs.TabItem closable itemKey="a" tab="A" />);
-        await userEvent.click(screen.getByRole('button', { name: zh_CN.Tabs.close }));
-        unmount();
+    it('TabItem 未传 deleteTabItem 时：renderTabBar 内经 context 关闭', async () => {
         const onTabClose = vi.fn<NonNullable<TabsProps['onTabClose']>>();
         render(
             <Tabs renderTabBar={() => <Tabs.TabItem closable itemKey="a" tab="A" />} onTabClose={onTabClose}>
@@ -1061,7 +1058,11 @@ describe('Tabs 批 6 修复', () => {
     });
 
     it('TabItem 未传 type、tabPosition 时不输出 undefined 类名', () => {
-        render(<Tabs.TabItem itemKey="a" tab="A" />);
+        render(
+            <Tabs renderTabBar={() => <Tabs.TabItem itemKey="a" tab="A" />}>
+                <TabPane itemKey="a" tab="A" />
+            </Tabs>
+        );
         expect(tab('A').className).not.toContain('undefined');
     });
 

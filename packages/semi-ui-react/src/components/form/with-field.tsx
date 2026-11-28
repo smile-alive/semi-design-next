@@ -8,8 +8,8 @@ import { shallowEqualObjects, warning } from '@fibrae/semi-foundation/utils';
 import * as ObjectUtil from '@fibrae/semi-foundation/utils/object';
 import { useUnwrappedLazy } from '../../hooks/index';
 import { cloneDeep, hasContent } from '../../utils/index';
-import { Col, Row } from '../grid';
 import ErrorMessage, { type ErrorMessageInternalProps } from './error-message';
+import FieldGrid from './field-grid';
 import { useFormState, useFieldBridge, useArrayFieldState } from './hooks';
 import type { FieldProps } from './interface';
 import Label, { type LabelProps } from './label';
@@ -139,7 +139,6 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
             insetShown,
             warnInsetFallback,
             shownStatus,
-            withCol,
             wrapInRow,
         } = resolveFieldView<LabelProps, React.ReactNode>({
             id: a11yId,
@@ -294,8 +293,6 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
                 return <Control {...newProps} />;
             }
 
-            const labelColCls = mergeLabelAlign ? `${prefix}-col-${mergeLabelAlign}` : '';
-
             let labelContent = null;
             if (!noLabel && mergeLabelPos !== 'inset') {
                 // id, name and text come last: they must match what the control references
@@ -311,32 +308,11 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
                 </div>
             );
 
-            const labelColContent = (
-                <Col {...mergeLabelCol} className={labelColCls}>
-                    {labelContent}
-                </Col>
-            );
-            const withColContent = (
-                <>
-                    {/* a top label takes a line of its own, or the Row would lay it out beside the wrapper column */}
-                    {mergeLabelPos === 'top' ? <div style={{ flexBasis: '100%' }}>{labelColContent}</div> : labelColContent}
-                    <Col {...mergeWrapperCol}>{fieldMainContent}</Col>
-                </>
-            );
-
-            let content: React.ReactNode = (
-                <>
-                    {labelContent}
-                    {fieldMainContent}
-                </>
-            );
-            if (withCol) {
-                content = wrapInRow ? <Row>{withColContent}</Row> : withColContent;
-            }
-
             return (
                 <div className={fieldCls} style={fieldStyle} x-extra-pos={mergeExtraPos} x-field-id={field} x-label-pos={mergeLabelPos}>
-                    {content}
+                    <FieldGrid label={labelContent} labelAlign={mergeLabelAlign} labelCol={mergeLabelCol} labelPosition={mergeLabelPos} row={wrapInRow} wrapperCol={mergeWrapperCol}>
+                        {fieldMainContent}
+                    </FieldGrid>
                 </div>
             );
         };
@@ -345,7 +321,9 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
             // a component with inner state must not be memoized, or it would miss its own state updates
             return renderField();
         }
-        return <MemoizedField deps={[value, error, touched, status, field, mergeLabelPos, mergeLabelAlign, mergeLabelWidth, mergeLabelCol, mergeWrapperCol, mergeExtraPos, formProps.disabled, formProps.showValidateIcon, formProps.classNames, formProps.styles]} fieldProps={props} render={renderField} />;
+        return (
+            <MemoizedField deps={[value, error, touched, status, field, required, wrapInRow, mergeLabelPos, mergeLabelAlign, mergeLabelWidth, mergeLabelCol, mergeWrapperCol, mergeExtraPos, formProps.disabled, formProps.showValidateIcon, formProps.classNames, formProps.styles]} fieldProps={props} render={renderField} />
+        );
     }
 
     function SemiField(props: any) {

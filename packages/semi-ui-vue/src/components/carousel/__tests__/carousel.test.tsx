@@ -971,7 +971,7 @@ describe('Carousel', () => {
             expect(screen.getByRole('button', { name: 'Go on' })).toBeInTheDocument();
         });
 
-        it('arrowProps 的 class 叠加、onClick 与内置切换都执行', async () => {
+        it('arrowProps 的 class 叠加，传入 onClick 时替换内置切换', async () => {
             const onClick = vi.fn<() => void>();
             const { container } = render(Arrows, {
                 props: {
@@ -984,10 +984,10 @@ describe('Carousel', () => {
             expect(prev).toHaveTextContent(/^Back$/);
             await userEvent.click(screen.getByRole('button', { name: zh_CN.Carousel.next }));
             expect(onClick).toHaveBeenCalledTimes(1);
-            expect(getActiveItem(container)).toHaveTextContent(/^index1$/);
+            expect(getActiveItem(container)).toHaveTextContent(/^index0$/);
         });
 
-        it('箭头先调用使用方的 onClick，再执行内置切换', async () => {
+        it('箭头传入 onClick 时只调用它，不执行内置切换', async () => {
             const calls: string[] = [];
             renderCarousel({
                 autoPlay: false,
@@ -995,7 +995,7 @@ describe('Carousel', () => {
                 arrowProps: { rightArrow: { props: { onClick: () => calls.push('click') } } },
             });
             await userEvent.click(screen.getByRole('button', { name: zh_CN.Carousel.next }));
-            expect(calls).toEqual(['click', 'change']);
+            expect(calls).toEqual(['click']);
         });
 
         it('箭头按钮以插槽名标注 x-semi-prop', () => {

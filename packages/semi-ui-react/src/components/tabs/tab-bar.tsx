@@ -208,8 +208,6 @@ export default function TabBar(props: TabBarProps) {
 
     const renderMoreDropdown = (panels: PlainTab[], moreDropdownProps: DropdownProps, trigger: ReactNode) => (
         <Dropdown
-            className={clsx(`${cssClasses.TABS_BAR}-more-dropdown-${type}`, classNames?.dropdown)}
-            style={styles?.dropdown}
             clickToHide
             position="bottomLeft"
             render={
@@ -224,6 +222,9 @@ export default function TabBar(props: TabBarProps) {
             showTick
             trigger="hover"
             {...moreDropdownProps}
+            // the user's className and style add to the built-in ones, as on the arrow dropdowns
+            className={clsx(`${cssClasses.TABS_BAR}-more-dropdown-${type}`, classNames?.dropdown, moreDropdownProps?.className)}
+            style={{ ...styles?.dropdown, ...moreDropdownProps?.style }}
         >
             {trigger}
         </Dropdown>
@@ -257,12 +258,11 @@ export default function TabBar(props: TabBarProps) {
                 {renderMoreDropdown(moved, moreDropdownProps, moreTrigger)}
                 {/* A panel is labelled by its tab's id, and a tab in the menu is not rendered: this hidden copy of its
                     label takes the id, and aria-labelledby still reads hidden elements it points to */}
-                {tabsContext.tabsId &&
-                    moved.map((panel) => (
-                        <span key={panel.itemKey} id={getTabId(tabsContext.tabsId, panel.itemKey)} hidden>
-                            {panel.tab}
-                        </span>
-                    ))}
+                {moved.map((panel) => (
+                    <span key={panel.itemKey} id={getTabId(tabsContext.tabsId, panel.itemKey)} hidden>
+                        {panel.tab}
+                    </span>
+                ))}
             </>
         );
     };

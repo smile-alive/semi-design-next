@@ -9,6 +9,7 @@ const onKeyDown = vi.fn<() => void>();
 // A tab panel's id pairs it with its tab via aria-labelledby, so the component overrides the caller's
 const replacedByComponent: Record<string, 'id'[]> = {
     'Tabs.TabPane': ['id'],
+    'Tabs.TabItem': ['id'],
 };
 const cases: [string, () => ReactElement, string][] = [
     ['Anchor', () => <Anchor id="probe" data-probe="" title="t" onKeyDown={onKeyDown} />, 'anchor'],
@@ -89,7 +90,21 @@ const cases: [string, () => ReactElement, string][] = [
         ),
         'tabs-pane',
     ],
-    ['Tabs.TabItem', () => <Tabs.TabItem id="probe" data-probe="" title="t" itemKey="a" onKeyDown={onKeyDown} />, 'tabs-tab'],
+    [
+        'Tabs.TabItem',
+        () => (
+            <Tabs
+                renderTabBar={() => (
+                    <div role="tablist">
+                        <Tabs.TabItem id="probe" data-probe="" title="t" itemKey="a" onKeyDown={onKeyDown} />
+                    </div>
+                )}
+            >
+                <Tabs.TabPane itemKey="a" tab="a" />
+            </Tabs>
+        ),
+        'tabs-tab',
+    ],
     [
         'Dropdown.Menu',
         () => (

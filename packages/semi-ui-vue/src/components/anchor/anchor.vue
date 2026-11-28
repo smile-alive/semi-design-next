@@ -13,7 +13,8 @@
     type Foundation = AnchorFoundation<AnchorProps, AnchorClickEvent>;
     type Adapter = AnchorAdapter<AnchorProps, AnchorClickEvent>;
 
-    defineOptions({ name: 'Anchor' });
+    // inheritAttrs is off so an empty or undefined aria-label from the caller still falls back to the locale name
+    defineOptions({ name: 'Anchor', inheritAttrs: false });
 
     const props = withDefaults(defineProps<AnchorProps & /* @vue-ignore */ ElementProps<'div', keyof AnchorProps | EmitHandlers<AnchorEmits>>>(), {
         autoCollapse: () => semiDefault('Anchor', 'autoCollapse', false),
@@ -81,6 +82,8 @@
         removeLink: foundation.removeLink,
     });
 
+    const rootAttrs = (attrs: Record<string, unknown>) => ({ ...attrs, 'aria-label': (attrs['aria-label'] as string | undefined) || locale.value.locale.label });
+
     // getContainer may return a later node: the watch tracks refs it reads, onUpdated non-reactive queries
     onUpdated(() => {
         if (!isDeactivated()) {
@@ -105,7 +108,7 @@
 </script>
 
 <template>
-    <div ref="root" :aria-label="locale.locale.label" :class="[prefix, `${prefix}-size-${props.size}`]" role="navigation" :style="{ maxWidth: toCssLength(props.maxWidth), maxHeight: toCssLength(props.maxHeight) }">
+    <div ref="root" :class="[prefix, `${prefix}-size-${props.size}`]" role="navigation" :style="{ maxWidth: toCssLength(props.maxWidth), maxHeight: toCssLength(props.maxHeight) }" v-bind="rootAttrs($attrs)">
         <div :class="`${prefix}-rail-wrapper`">
             <div aria-hidden="true" :class="[`${prefix}-slide`, `${prefix}-slide-${props.railTheme}`, props.classNames?.rail]" :style="props.styles?.rail">
                 <span :class="[`${prefix}-slide-bar`, `${prefix}-slide-bar-${props.size}`, `${prefix}-slide-bar-${props.railTheme}`, { [`${prefix}-slide-bar-active`]: state.activeLink }, props.classNames?.indicator]" :style="[{ top: state.slideBarTop }, props.styles?.indicator]" />

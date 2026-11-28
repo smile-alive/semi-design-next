@@ -18,12 +18,24 @@
     const horizontal = $derived(group.direction === 'horizontal');
 
     const handlePointerdown = (e: PointerEvent & { currentTarget: HTMLDivElement }) => {
+        rest.onpointerdown?.(e);
         if (isSecondaryPress(e)) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         group.notifyResizeStart(e.currentTarget, e);
     };
 
+    const handlePointermove = (e: PointerEvent & { currentTarget: HTMLDivElement }) => {
+        rest.onpointermove?.(e);
+        group.notifyResizing(e.currentTarget, e);
+    };
+
+    const handleLostpointercapture = (e: PointerEvent & { currentTarget: HTMLDivElement }) => {
+        rest.onlostpointercapture?.(e);
+        group.notifyResizeEnd(e.currentTarget, e);
+    };
+
     const handleKeydown = (e: KeyboardEvent & { currentTarget: HTMLDivElement }) => {
+        rest.onkeydown?.(e);
         if (group.notifyKeyDown(e.currentTarget, e)) {
             e.preventDefault();
         }
@@ -41,9 +53,9 @@
     role="separator"
     tabindex={0}
     onkeydown={handleKeydown}
-    onlostpointercapture={(e) => group.notifyResizeEnd(e.currentTarget, e)}
+    onlostpointercapture={handleLostpointercapture}
     onpointerdown={handlePointerdown}
-    onpointermove={(e) => group.notifyResizing(e.currentTarget, e)}
+    onpointermove={handlePointermove}
 >
     {#if children}
         {@render children()}

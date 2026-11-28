@@ -351,6 +351,7 @@ API 表从组件类型生成，说明写在各页的 `api.<框架>.json`，生�
 
 #### Cascader
 
+- **待处理** 悬停展开只判断当前项的 `disabled`，祖先禁用时子项仍可悬停展开（改为与点击共用 foundation 的禁用判定）。
 - **已知限制** Svelte：就地修改 `$state` 的 `treeData` 时每次都快照整棵树比较，大树应整体替换；节点上放函数或 DOM 节点时 dev 下可能告警。
 - **保持原样** 不用 `aria-owns`；点击标签后焦点落 body；多选搜索没有当前项时 Enter 仍建新标签；受控 `value` 里不在 `treeData` 中的路径没有占位标签。
 
@@ -483,8 +484,8 @@ API 表从组件类型生成，说明写在各页的 `api.<框架>.json`，生�
 - **已知限制** Vue：包装 Nav.Sub 的组件只作为一项收集，其子项不参与默认选中项的祖先展开。
 - **已知限制** Solid：用 `items` 渲染时新数组会重建所有行，持有焦点的行失焦；Nav.Sub 里 Item、Sub 以外的内容放进 Dropdown 后读不到该 Dropdown 的 context。
 - **已知限制** Svelte：children 写法没有祖先自动展开和顶层 Sub 选中标记。
+- **决策** 水平模式与折叠态弹层里嵌套的 Nav.Sub 也带 `-sub-wrap` 类，与 React 和原 Semi 一致，四个框架共用同一套样式。
 - **保持原样** children 写法重渲染时重建菜单；受控 `openKeys` 不驱动水平或折叠弹层；禁用的链接项仍跳转。
-- **不做** context 字段保持可选（存量包不开启 `strictNullChecks`）。
 
 #### Pagination
 
@@ -529,7 +530,8 @@ API 表从组件类型生成，说明写在各页的 `api.<框架>.json`，生�
 #### Carousel
 
 - **已知限制** Svelte：幻灯片的 `id`、`aria-label` 由 Carousel 生成，使用方不能指定。
-- **保持原样** `autoPlay`、interval 变化等到下次切换生效；不经 onChange 改 `activeIndex` 没有动画；`arrowProps.*.props` 替换内置 `onClick`；`goTo` 不重置计时。
+- **决策** `arrowProps.*.props` 的合并（2026-11-28）：传了 `onClick` 时只调使用方的，不切换幻灯片（同上游 Semi）；内置类名始终保留，使用方的 class 追加在后；style 先 `styles.prevArrow`（或 `nextArrow`）再 `props.style` 合并。四个框架一致。
+- **保持原样** `autoPlay`、interval 变化等到下次切换生效；不经 onChange 改 `activeIndex` 没有动画；`goTo` 不重置计时。
 
 #### Collapse、Collapse.Panel
 
@@ -588,6 +590,7 @@ API 表从组件类型生成，说明写在各页的 `api.<框架>.json`，生�
 
 #### SideSheet
 
+- **待核实** Svelte：离场后用 `getAnimations()` 判断是否还有动画在播放再卸载，Firefox、WebKit 下没验证（在这两个浏览器跑 SideSheet 浏览器测试；不一致时改为等 `animationend`）。
 - **保持原样** Vue、Svelte：遮罩离场比内容长时被截断。
 
 #### Table
@@ -632,6 +635,7 @@ API 表从组件类型生成，说明写在各页的 `api.<框架>.json`，生�
 
 #### Feedback
 
+- **决策** popup 模式下使用方传的 `loading` 优先，不传时才用提交中的自动 loading，四个框架一致。
 - **已知限制** radio、checkbox 选项组没有默认可访问名称（用 `radioGroupProps`、`checkboxGroupProps` 的 `aria-label`）。
 - **保持原样** popup 的 onOk、onCancel 返回被拒绝的 Promise 时再抛。
 

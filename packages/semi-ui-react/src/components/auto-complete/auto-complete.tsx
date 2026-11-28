@@ -309,7 +309,7 @@ export default function AutoComplete<T extends AutoCompleteItems>(rawProps: Auto
             const label = option.label ?? option.value;
             return (
                 <Option
-                    key={option.key ?? option.label + option.value + optionIndex}
+                    key={option.key ?? `${optionIndex}-${option.value}`}
                     // item fields named like the row's own props (selected, empty, inputValue) stay out
                     {...getDataAttr(option)}
                     className={option.className}

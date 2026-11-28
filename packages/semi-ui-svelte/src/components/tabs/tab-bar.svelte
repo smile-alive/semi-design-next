@@ -203,7 +203,7 @@
                 {...layout.dropdownProps}
                 class={[`${prefix}-more-dropdown-${type}`, classNames?.dropdown, layout.dropdownProps?.class] as unknown as string}
                 content={moreMenu}
-                style={styles?.dropdown}
+                style={[styles?.dropdown, layout.dropdownProps?.style].filter(Boolean).join('; ') || undefined}
             />
             <!-- A panel is labelled by its tab's id, and a tab in the menu is not rendered: this hidden copy of its label
                  takes the id, and aria-labelledby still reads hidden elements it points to -->

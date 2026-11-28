@@ -241,7 +241,7 @@
                     bind:this={footer}
                     {classNames}
                     curPage={currentIndex + 1}
-                    {disableDownload}
+                    disableDownload={disableDownload || total === 0}
                     disabledNext={!showNext}
                     disabledPrev={!showPrev}
                     {downloadTip}

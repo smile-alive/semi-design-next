@@ -30,12 +30,12 @@
 
     const forwarded = computed(() => ({
         block: props.block,
-        classNames: props.classNames,
+        classNames: props.classNames ?? {},
         htmlType: props.htmlType,
         iconPosition: props.iconPosition,
         loading: props.loading,
         noHorizontalPadding: props.noHorizontalPadding,
-        styles: props.styles,
+        styles: props.styles ?? {},
         ...looks.value,
     }));
 </script>

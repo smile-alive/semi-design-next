@@ -245,7 +245,7 @@
         {@render topSlot?.()}
         <div class="{PREFIX}-content">
             <div {@attach observeResize(foundation.handleScrollContainerResize)} aria-busy={streaming} aria-label={locale().locale.messages} bind:this={container} class={[`${PREFIX}-container`, classNames?.messages]} role="log" style={styles?.messages} tabindex="-1" onscroll={foundation.containerScroll}>
-                {#each currentChats as item, index (item.id)}
+                {#each currentChats as item, index (item.id ?? index)}
                     {#if item.role === ROLE.DIVIDER}
                         {#if divider}
                             {@render divider({ message: item })}

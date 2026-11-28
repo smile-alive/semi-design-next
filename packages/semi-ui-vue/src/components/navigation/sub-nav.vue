@@ -149,7 +149,7 @@
     const iconStyle = (toggle: boolean) => (toggle ? [view.value.styles?.itemToggleIcon, props.styles?.toggleIcon] : [view.value.styles?.itemIcon, props.styles?.icon]);
 
     // parts of the nav first, then the ones of this sub, then what the caller passed to the li
-    const rootAttrs = (attrs: Record<string, unknown>) => mergeProps({ class: [{ [`${prefix}-sub-wrap`]: !(view.value.isInSubNav && isPopup.value) }, view.value.classNames?.subNav], style: view.value.styles?.subNav }, splitControlAttrs(attrs, isAriaKey).root);
+    const rootAttrs = (attrs: Record<string, unknown>) => mergeProps({ class: [`${prefix}-sub-wrap`, view.value.classNames?.subNav], style: view.value.styles?.subNav }, splitControlAttrs(attrs, isAriaKey).root);
 
     const placeholders = () =>
         countPlaceholderIcons({

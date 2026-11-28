@@ -7,10 +7,10 @@ import { joinIds, warning } from '@fibrae/semi-foundation/utils';
 import * as ObjectUtil from '@fibrae/semi-foundation/utils/object';
 import { useUnwrappedLazy } from '../../hooks/index';
 import { flattenChildren } from '../../utils/index';
-import { Col } from '../grid/index';
 import InputGroup, { type InputGroupProps as BacisInputGroupProps } from '../input/input-group';
 import { useFieldBridgeContext } from './context';
 import ErrorMessage, { type ErrorMessageInternalProps } from './error-message';
+import FieldGrid from './field-grid';
 import { useFormState } from './hooks';
 import type { FormState } from './interface';
 import Label, { type LabelProps } from './label';
@@ -77,8 +77,6 @@ export default function FormInputGroup(props: InputGroupProps) {
         labelContent = <Label width={formProps.labelWidth} {...labelProps} id={labelId} />;
     }
 
-    let content: React.ReactNode;
-
     const groupFieldSet: Array<string> = [];
 
     const inner = flattenChildren(children).map((child: any) => {
@@ -96,8 +94,6 @@ export default function FormInputGroup(props: InputGroupProps) {
     });
 
     const { labelCol, wrapperCol, labelAlign } = formProps;
-    const appendCol = labelCol && wrapperCol;
-    const labelColCls = labelAlign ? `${prefix}-col-${labelAlign}` : '';
 
     const extraCls = clsx(
         `${prefix}-field-extra`,
@@ -126,31 +122,12 @@ export default function FormInputGroup(props: InputGroupProps) {
         </>
     );
 
-    if (!appendCol) {
-        content = (
-            <>
-                {labelContent}
-                <div>{mainContent}</div>
-            </>
-        );
-    } else {
-        const labelColContent = (
-            <Col {...labelCol} className={labelColCls}>
-                {labelContent}
-            </Col>
-        );
-        content = (
-            <>
-                {/* a top label takes a line of its own, or a Row would lay it out beside the wrapper column */}
-                {labelPosition === 'top' ? <div style={{ flexBasis: '100%' }}>{labelColContent}</div> : labelColContent}
-                <Col {...wrapperCol}>{mainContent}</Col>
-            </>
-        );
-    }
-
     return (
         <div className={`${prefix}-field-group`} aria-labelledby={labelId} role={labelId ? 'group' : undefined} x-label-pos={labelPosition}>
-            {content}
+            <FieldGrid label={labelContent} labelAlign={labelAlign} labelCol={labelCol} labelPosition={labelPosition} wrapperCol={wrapperCol}>
+                {/* the wrapper column is the main element in columns, so only the plain layout needs a div */}
+                {labelCol && wrapperCol ? mainContent : <div>{mainContent}</div>}
+            </FieldGrid>
         </div>
     );
 }

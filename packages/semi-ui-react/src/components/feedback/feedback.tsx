@@ -177,7 +177,7 @@ export default function Feedback(rawProps: FeedbackProps): React.ReactNode {
                     <Button
                         type="primary"
                         {...cancelButtonProps}
-                        loading={onCancelReturnPromiseStatus === 'pending' || cancelButtonProps?.loading}
+                        loading={cancelButtonProps?.loading ?? onCancelReturnPromiseStatus === 'pending'}
                         onClick={(e) => {
                             cancelButtonProps?.onClick?.(e);
                             foundation.handleCancel(e);
@@ -190,7 +190,7 @@ export default function Feedback(rawProps: FeedbackProps): React.ReactNode {
                         theme="solid"
                         {...okButtonProps}
                         disabled={okButtonProps?.disabled ?? disabledOkButton}
-                        loading={onOKReturnPromiseStatus === 'pending' || okButtonProps?.loading}
+                        loading={okButtonProps?.loading ?? onOKReturnPromiseStatus === 'pending'}
                         onClick={(e) => {
                             okButtonProps?.onClick?.(e);
                             foundation.handleSubmit(e);

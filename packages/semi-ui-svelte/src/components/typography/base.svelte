@@ -119,7 +119,7 @@
                 ...linkAttrs,
                 onkeydown: (event: KeyboardEvent & { currentTarget: HTMLElement }) => {
                     own?.(event);
-                    if (!event.defaultPrevented && event.key === 'Enter') event.currentTarget.click();
+                    if (!event.defaultPrevented && event.key === 'Enter' && event.target === event.currentTarget) event.currentTarget.click();
                 },
             };
         }

@@ -59,7 +59,7 @@ function Card(rawProps: CardProps) {
     // read once: the array holds nodes that were built when the prop was read
     const actions = createMemo(() => {
         const value = local.actions;
-        return Array.isArray(value) ? value : undefined;
+        return Array.isArray(value) && value.length > 0 ? value : undefined;
     });
 
     return (

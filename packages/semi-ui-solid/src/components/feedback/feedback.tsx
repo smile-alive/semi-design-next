@@ -172,7 +172,7 @@ export default function Feedback(rawProps: FeedbackProps) {
                             <Button
                                 type="primary"
                                 {...footerCancelButtonProps()}
-                                loading={state().onCancelReturnPromiseStatus === 'pending' || footerCancelButtonProps()?.loading}
+                                loading={footerCancelButtonProps()?.loading ?? state().onCancelReturnPromiseStatus === 'pending'}
                                 onClick={(e) => {
                                     callHandler(footerCancelButtonProps()?.onClick, e);
                                     foundation.handleCancel(e);
@@ -185,7 +185,7 @@ export default function Feedback(rawProps: FeedbackProps) {
                                 theme="solid"
                                 {...footerOkButtonProps()}
                                 disabled={footerOkButtonProps()?.disabled ?? disabledOkButton()}
-                                loading={state().onOKReturnPromiseStatus === 'pending' || footerOkButtonProps()?.loading}
+                                loading={footerOkButtonProps()?.loading ?? state().onOKReturnPromiseStatus === 'pending'}
                                 onClick={(e) => {
                                     callHandler(footerOkButtonProps()?.onClick, e);
                                     foundation.handleSubmit(e);

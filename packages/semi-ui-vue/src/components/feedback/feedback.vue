@@ -104,7 +104,8 @@
         return {
             ...custom,
             ...(kind === 'ok' && { disabled: custom?.disabled ?? disabledOkButton.value }),
-            ...((popup || custom?.loading !== undefined) && { loading: Boolean(custom?.loading) || pending }),
+            // The caller's loading replaces the automatic one; in modal mode an unset loading is left to Modal's own pending logic
+            ...(popup && { loading: custom?.loading ?? pending }),
         };
     };
 

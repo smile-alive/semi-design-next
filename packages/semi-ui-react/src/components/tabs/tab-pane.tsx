@@ -8,7 +8,7 @@ import { getPanelId, getTabId } from './ids';
 import type { TabPaneProps } from './interface';
 
 function TabPane({ ref, className, style, children, itemKey, tabIndex, disabled, icon, tab, closable, ...rest }: TabPaneProps) {
-    const { classNames, styles, activeKey, lazyRender, panes, tabPaneMotion: motion, tabPosition, prevActiveKey, forceDisableMotion, tabsId } = useTabsContext();
+    const { classNames, styles, activeKey, lazyRender, panes, tabPaneMotion: motion, tabPosition, prevActiveKey, forceDisableMotion, tabsId } = useTabsContext('Tabs.TabPane');
 
     const overlayRef = useRef<HTMLDivElement>(null);
 

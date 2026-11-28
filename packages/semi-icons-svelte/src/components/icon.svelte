@@ -28,7 +28,7 @@
 
 <span
     {...rest}
-    aria-hidden={exposed ? undefined : true}
+    aria-hidden={rest['aria-hidden'] ?? (exposed ? undefined : true)}
     class={[
         prefix,
         {
@@ -38,7 +38,7 @@
         },
         rest.class,
     ]}
-    role={exposed ? 'img' : undefined}
+    role={rest.role ?? (exposed ? 'img' : undefined)}
     {style}
 >
     {@render children?.({ fill })}

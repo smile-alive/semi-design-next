@@ -5,6 +5,7 @@ import { cssClasses, numbers, type UserGuidePart } from '@fibrae/semi-foundation
 import UserGuideFoundation, { type UserGuideAdapter, type UserGuideBaseState } from '@fibrae/semi-foundation/components/user-guide/foundation';
 import '@fibrae/semi-foundation/components/user-guide/user-guide.scss';
 import { type BaseProps, useDefaultProps, useFoundation } from '../../base/index';
+import { hasContent } from '../../utils/index';
 import Button, { type ButtonProps } from '../button';
 import { useConfigContext } from '../config-provider/context';
 import useLocale from '../locale/use-locale';
@@ -135,7 +136,7 @@ export default function UserGuide(rawProps: UserGuideProps) {
                 className={clsx(modalPrefixCls, className, step.className)}
                 style={style}
                 styles={{ body: { padding: 0 } }}
-                aria-labelledby={title ? titleId : undefined}
+                aria-labelledby={hasContent(title) ? titleId : undefined}
                 centered
                 footer={null}
                 getPopupContainer={getPopupContainer}
@@ -147,7 +148,7 @@ export default function UserGuide(rawProps: UserGuideProps) {
                 // Escape skips like the skip button; only the last step's button finishes
                 onCancel={foundation.handleSkip}
             >
-                {cover && (
+                {hasContent(cover) && (
                     <>
                         <div className={clsx(`${modalPrefixCls}-cover`, classNames?.cover)} style={styles?.cover}>
                             {cover}
@@ -168,14 +169,14 @@ export default function UserGuide(rawProps: UserGuideProps) {
                         </span>
                     </>
                 )}
-                {(title || description) && (
+                {(hasContent(title) || hasContent(description)) && (
                     <div className={clsx(`${modalPrefixCls}-body`, classNames?.body)} style={styles?.body}>
-                        {title && (
+                        {hasContent(title) && (
                             <div id={titleId} className={clsx(`${modalPrefixCls}-body-title`, classNames?.title)} style={styles?.title}>
                                 {title}
                             </div>
                         )}
-                        {description && (
+                        {hasContent(description) && (
                             <div className={clsx(`${modalPrefixCls}-body-description`, classNames?.description)} style={styles?.description}>
                                 {description}
                             </div>
@@ -222,18 +223,18 @@ export default function UserGuide(rawProps: UserGuideProps) {
 
     const content = (
         <div className={clsx(popupPrefixCls, { [`${popupPrefixCls}-primary`]: isPrimaryTheme })}>
-            {cover && (
+            {hasContent(cover) && (
                 <div className={clsx(`${popupPrefixCls}-cover`, classNames?.cover)} style={styles?.cover}>
                     {cover}
                 </div>
             )}
             <div className={clsx(`${popupPrefixCls}-body`, classNames?.body)} style={styles?.body}>
-                {title && (
+                {hasContent(title) && (
                     <div id={titleId} className={clsx(`${popupPrefixCls}-title`, classNames?.title)} style={styles?.title}>
                         {title}
                     </div>
                 )}
-                {description && (
+                {hasContent(description) && (
                     <div className={clsx(`${popupPrefixCls}-description`, classNames?.description)} style={styles?.description}>
                         {description}
                     </div>
@@ -275,7 +276,7 @@ export default function UserGuide(rawProps: UserGuideProps) {
                     backgroundColor: isPrimaryTheme ? 'var(--semi-color-primary)' : undefined,
                     ...style,
                 }}
-                aria-labelledby={title ? titleId : undefined}
+                aria-labelledby={hasContent(title) ? titleId : undefined}
                 content={content}
                 position={step.position || position}
                 showArrow={step.showArrow !== false}

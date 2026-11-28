@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { stepsClasses as css, type StepPart } from '@fibrae/semi-foundation/components/steps/constants';
 import { IconTickCircle, IconAlertCircle, IconAlertTriangle } from '@fibrae/semi-icons-react';
 import type { ElementProps } from '../../base/index';
+import { hasContent } from '../../utils/index';
 import { useStepsContext } from './context';
 import type { Size, Status } from './types';
 import { useStepItem } from './use-step-item';
@@ -58,7 +59,7 @@ export default function BasicStep(props: BasicStepProps) {
     );
 
     const titleTextClass = clsx(`${prefixCls}-title-text`, {
-        [`${prefixCls}-title-text-empty`]: !title,
+        [`${prefixCls}-title-text-empty`]: !hasContent(title),
     });
 
     const renderIcon = () => {
@@ -99,7 +100,7 @@ export default function BasicStep(props: BasicStepProps) {
             classNames?.icon
         );
 
-        return inner ? (
+        return hasContent(inner) ? (
             <span className={cls} style={{ ...stepsStyles?.itemIcon, ...styles?.icon }}>
                 {inner}
             </span>
@@ -114,7 +115,7 @@ export default function BasicStep(props: BasicStepProps) {
                     <div className={clsx(`${prefixCls}-title`, stepsClassNames?.itemTitle, classNames?.title)} style={{ ...stepsStyles?.itemTitle, ...styles?.title }}>
                         <div className={titleTextClass}>{title}</div>
                     </div>
-                    {description && (
+                    {hasContent(description) && (
                         <div className={clsx(`${prefixCls}-description`, stepsClassNames?.itemDescription, classNames?.description)} style={{ ...stepsStyles?.itemDescription, ...styles?.description }}>
                             {description}
                         </div>

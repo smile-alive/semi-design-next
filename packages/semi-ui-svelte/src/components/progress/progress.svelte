@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { onDestroy } from 'svelte';
+    import { onDestroy, untrack } from 'svelte';
     import { cssClasses, strings } from '@fibrae/semi-foundation/components/progress/constants';
     import { generateColor } from '@fibrae/semi-foundation/components/progress/generates';
     import { calcCircleGeometry, calcPercent, createPercentAnimation } from '@fibrae/semi-foundation/components/progress/utils';
@@ -33,6 +33,9 @@
     // The number shown in the text, animated towards `percent`; aria-valuenow and the fill read the target
     let shown = $state(percent);
 
+    // The watch below skips mount, so the percent it compares against must be kept for the NaN check to cover the initial value
+    let previous = untrack(() => percent);
+
     const prefixCls = cssClasses.PREFIX;
 
     const animation = createPercentAnimation((value) => {
@@ -59,8 +62,10 @@
 
     watch(
         () => percent,
-        // `previous` only feeds the NaN check, and a NaN previous would have thrown on the update before
-        (next) => animation.update(next, next, shown, motion)
+        (next) => {
+            animation.update(next, previous, shown, motion);
+            previous = next;
+        }
     );
 
     onDestroy(animation.stop);

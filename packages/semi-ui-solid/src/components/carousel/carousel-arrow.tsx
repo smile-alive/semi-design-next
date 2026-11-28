@@ -3,7 +3,7 @@ import { isServer } from 'solid-js/web';
 import clsx from 'clsx';
 import { cssClasses } from '@fibrae/semi-foundation/components/carousel/constants';
 import { IconChevronLeft, IconChevronRight } from '@fibrae/semi-icons-solid';
-import { serverHtml } from '../../utils/index';
+import { callHandler, mergeStyles, serverHtml } from '../../utils/index';
 import useLocale from '../locale/use-locale';
 import type { CarouselArrowProps } from './interface';
 
@@ -54,22 +54,22 @@ export default function CarouselArrow(props: CarouselArrowProps) {
         >
             <button
                 type="button"
-                class={clsx(`${cssClasses.CAROUSEL_ARROW}-prev`, themeCls(), props.classNames?.prevArrow)}
-                style={props.styles?.prevArrow}
                 aria-label={hasReadableText(left()) ? undefined : locale().locale.prev}
-                onClick={() => props.prev()}
                 {...props.arrowProps?.leftArrow?.props}
+                class={clsx(`${cssClasses.CAROUSEL_ARROW}-prev`, themeCls(), props.classNames?.prevArrow, props.arrowProps?.leftArrow?.props?.class)}
+                style={mergeStyles(props.styles?.prevArrow, props.arrowProps?.leftArrow?.props?.style)}
+                onClick={(event) => (props.arrowProps?.leftArrow?.props?.onClick ? callHandler(props.arrowProps.leftArrow.props.onClick, event) : props.prev())}
                 x-semi-prop="leftArrow"
             >
                 {left() === undefined ? <IconChevronLeft size="inherit" /> : left()}
             </button>
             <button
                 type="button"
-                class={clsx(`${cssClasses.CAROUSEL_ARROW}-next`, themeCls(), props.classNames?.nextArrow)}
-                style={props.styles?.nextArrow}
                 aria-label={hasReadableText(right()) ? undefined : locale().locale.next}
-                onClick={() => props.next()}
                 {...props.arrowProps?.rightArrow?.props}
+                class={clsx(`${cssClasses.CAROUSEL_ARROW}-next`, themeCls(), props.classNames?.nextArrow, props.arrowProps?.rightArrow?.props?.class)}
+                style={mergeStyles(props.styles?.nextArrow, props.arrowProps?.rightArrow?.props?.style)}
+                onClick={(event) => (props.arrowProps?.rightArrow?.props?.onClick ? callHandler(props.arrowProps.rightArrow.props.onClick, event) : props.next())}
                 x-semi-prop="rightArrow"
             >
                 {right() === undefined ? <IconChevronRight size="inherit" /> : right()}

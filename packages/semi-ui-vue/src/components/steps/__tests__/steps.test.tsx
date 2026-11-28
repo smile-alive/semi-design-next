@@ -526,10 +526,8 @@ describe('Steps（Vue）', () => {
         warn.mockRestore();
     });
 
-    it('Step 脱离 Steps 渲染为空', () => {
-        const { container } = render(Step, { slots: { title: () => 'A' } });
-        expect(container.childElementCount).toBe(0);
-        expect(container).toHaveTextContent('');
+    it('Step 脱离 Steps 时抛错', () => {
+        expect(() => render(Step, { slots: { title: () => 'A' } })).toThrow('Step must be used inside Steps');
     });
 
     it('动态切换 type 时根 class 与步骤结构随之变化', async () => {

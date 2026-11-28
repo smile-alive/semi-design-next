@@ -41,7 +41,7 @@ export interface SubNavProps extends BaseProps, ElementProps<'li', 'onClick'> {
 export default function SubNav({ ref, ...props }: SubNavProps) {
     const { text, icon: rawIcon, itemKey, indent = false, disabled = false, level = 0, expandIcon: rawExpandIcon, style, className, classNames, onMouseEnter, onMouseLeave, children, styles, dropdownProps: userDropdownProps, subDropdownProps, ...restProps } = props;
 
-    const context = useNavContext();
+    const context = useNavContext('Nav.Sub');
     const icon = useUnwrappedLazy(rawIcon);
     const expandIcon = useUnwrappedLazy(rawExpandIcon);
 
@@ -56,11 +56,11 @@ export default function SubNav({ ref, ...props }: SubNavProps) {
             getOpenKeysIsControlled: () => base.getContexts().openKeysIsControlled,
             updateOpen: (isOpen) => {
                 const { addOpenKey, removeOpenKey } = base.getContexts();
-                (isOpen ? addOpenKey : removeOpenKey)?.(base.getProp('itemKey'));
+                (isOpen ? addOpenKey : removeOpenKey)(base.getProp('itemKey'));
             },
             notifyGlobalOpenChange: (data) => base.getContexts().onOpenChange?.(data),
             notifyGlobalOnClick: (data) => base.getContexts().onClick?.(data),
-            getIsOpen: () => Boolean(base.getContexts().openKeys?.includes(base.getProp('itemKey'))),
+            getIsOpen: () => base.getContexts().openKeys.includes(base.getProp('itemKey')),
         }),
         context
     );
@@ -85,8 +85,8 @@ export default function SubNav({ ref, ...props }: SubNavProps) {
     let toggleIconType: React.ReactNode = '';
 
     const { mode, isInSubNav, isCollapsed, subNavMotion, limitIndent, toggleIconPosition, subNavCloseDelay, subNavOpenDelay, classNames: navClassNames, styles: navStyles } = context;
-    const isOpen = Boolean(context.openKeys?.includes(itemKey));
-    const isSelected = itemKey != null && (context.selectedKeys ?? []).includes(itemKey);
+    const isOpen = context.openKeys.includes(itemKey);
+    const isSelected = itemKey != null && context.selectedKeys.includes(itemKey);
     const isHorizontal = mode === strings.MODE_HORIZONTAL;
 
     // the blank indent slots are not the icon, so they take no icon part

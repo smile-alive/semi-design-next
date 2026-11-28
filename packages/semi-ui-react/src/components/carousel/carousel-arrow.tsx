@@ -41,6 +41,8 @@ export default function CarouselArrow({ type, theme, prev, next, arrowProps, cla
     const leftChildren = useUnwrappedLazy(arrowProps?.leftArrow?.children);
     const rightChildren = useUnwrappedLazy(arrowProps?.rightArrow?.children);
 
+    const leftProps = arrowProps?.leftArrow?.props;
+    const rightProps = arrowProps?.rightArrow?.props;
     const themeCls = { [`${cssClasses.CAROUSEL_ARROW}-${theme}`]: theme };
 
     return (
@@ -55,10 +57,26 @@ export default function CarouselArrow({ type, theme, prev, next, arrowProps, cla
             )}
             style={styles?.arrows}
         >
-            <button type="button" className={clsx(`${cssClasses.CAROUSEL_ARROW}-prev`, themeCls, classNames?.prevArrow)} style={styles?.prevArrow} aria-label={hasReadableText(leftChildren) ? undefined : locale.prev} onClick={prev} {...arrowProps?.leftArrow?.props} x-semi-prop="arrowProps.leftArrow.children">
+            <button
+                type="button"
+                aria-label={hasReadableText(leftChildren) ? undefined : locale.prev}
+                {...leftProps}
+                className={clsx(`${cssClasses.CAROUSEL_ARROW}-prev`, themeCls, classNames?.prevArrow, leftProps?.className)}
+                style={{ ...styles?.prevArrow, ...leftProps?.style }}
+                x-semi-prop="arrowProps.leftArrow.children"
+                onClick={leftProps?.onClick ?? prev}
+            >
                 {leftChildren === undefined ? <IconChevronLeft size="inherit" /> : leftChildren}
             </button>
-            <button type="button" className={clsx(`${cssClasses.CAROUSEL_ARROW}-next`, themeCls, classNames?.nextArrow)} style={styles?.nextArrow} aria-label={hasReadableText(rightChildren) ? undefined : locale.next} onClick={next} {...arrowProps?.rightArrow?.props} x-semi-prop="arrowProps.rightArrow.children">
+            <button
+                type="button"
+                aria-label={hasReadableText(rightChildren) ? undefined : locale.next}
+                {...rightProps}
+                className={clsx(`${cssClasses.CAROUSEL_ARROW}-next`, themeCls, classNames?.nextArrow, rightProps?.className)}
+                style={{ ...styles?.nextArrow, ...rightProps?.style }}
+                x-semi-prop="arrowProps.rightArrow.children"
+                onClick={rightProps?.onClick ?? next}
+            >
                 {rightChildren === undefined ? <IconChevronRight size="inherit" /> : rightChildren}
             </button>
         </div>
