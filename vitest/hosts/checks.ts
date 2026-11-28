@@ -66,9 +66,9 @@ function backgroundOf(page: Page, selector: string) {
     return page.evaluate<string>(`getComputedStyle(document.querySelector(${JSON.stringify(selector)})).backgroundColor`);
 }
 
-// Page contract, written as the Tailwind page of the docs prescribes: the layer order declaration comes first, then
-// `@import 'tailwindcss'` and the framework's `tailwind.css`, and `@custom-variant dark (&:where([theme-mode='dark'],
-// [theme-mode='dark'] *))`. The page renders:
+// Page contract, written as the Tailwind section of the styling page prescribes: the layer order declaration comes
+// first, then `@import 'tailwindcss'` and the framework's `tailwind.css`, and `@custom-variant dark
+// (&:where([theme-mode='dark'], [theme-mode='dark'] *))`. The page renders:
 //   #tw-padding  a `type="primary" theme="solid"` Button with class `p-0`
 //   #tw-alpha    a block with class `bg-semi-color-primary/50`
 //   #tw-dark     an element with classes `bg-white dark:bg-black`, inside an element with `theme-mode="dark"`
@@ -92,6 +92,29 @@ export function tailwindCoexist(prefixCls = 'semi'): PageCheck {
 
             assert.equal(await page.locator('[theme-mode="dark"] #tw-dark').count(), 1, '#tw-dark is not inside a [theme-mode="dark"] element');
             await expect(page.locator('#tw-dark')).toHaveCSS('background-color', 'rgb(0, 0, 0)', { timeout: TIMEOUT });
+        },
+    };
+}
+
+// Page contract for the CSS Modules, Panda and StyleX sections of the styling page. The page renders:
+//   #sx-control  a `type="primary" theme="solid"` Button without any class from the styling solution
+//   #sx-padding  the same Button with a root class from the styling solution that sets `padding: 0`
+//   #sx-card     a Card whose `classNames.body`, from the same solution, sets `padding: 0`
+// The docs promise that a reset layer the solution brings stays below `semi` and that one class overrides Semi on the
+// root and on an inner part without `!important`. Panda's Preflight zeroes every element's padding, so only the control
+// tells a working override from a reset that won over Semi.
+export function styleOverride(prefixCls = 'semi'): PageCheck {
+    return {
+        name: 'style-override',
+        run: async ({ page }) => {
+            const control = page.locator('#sx-control');
+            await expect(control).toHaveCSS('background-color', SEMI_PRIMARY, { timeout: TIMEOUT });
+            await expect(control).not.toHaveCSS('padding', '0px', { timeout: TIMEOUT });
+            const button = page.locator('#sx-padding');
+            assert.ok((await button.getAttribute('class', { timeout: TIMEOUT }))?.split(' ').includes(`${prefixCls}-button`), `#sx-padding lacks class ${prefixCls}-button`);
+            await expect(button).toHaveCSS('background-color', SEMI_PRIMARY, { timeout: TIMEOUT });
+            await expect(button).toHaveCSS('padding', '0px', { timeout: TIMEOUT });
+            await expect(page.locator(`#sx-card .${prefixCls}-card-body`)).toHaveCSS('padding', '0px', { timeout: TIMEOUT });
         },
     };
 }

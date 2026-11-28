@@ -64,7 +64,7 @@ const theme = compileTailwindTheme({ foundationPath: 'node_modules/@fibrae/semi-
 
 `Options` is `foundationPath?`, `iconPath?` (defaulting to the foundation and icons-core this package depends on), `outputPath`, `isMin?`, `prefixCls?` and `cssLayer?`. `AiOptions` drops `iconPath` and adds `aiFoundationPath`. `compileSemiCss` and `compileSemiAiCss` do not touch `outputPath` and only return a string. `compileTailwindTheme` has no default resolution, so under pnpm `@fibrae/semi-foundation` must be a direct dependency of the application.
 
-`compileTailwindTheme` maps `--semi-color-*` to `--color-semi-color-*`, and also maps radii, shadows, easings, spacing, font sizes, line heights, font weights, font families and palette scales. Gradients are skipped, and unknown color shapes throw. For how to use it with Tailwind, see the [Tailwind docs](../../../website/content/ecosystem/tailwind).
+`compileTailwindTheme` maps `--semi-color-*` to `--color-semi-color-*`, and also maps radii, shadows, easings, spacing, font sizes, line heights, font weights, font families and palette scales. Gradients are skipped, and unknown color shapes throw. For how to use it with Tailwind, see the Tailwind section of [Styling Libraries](../../../website/content/ecosystem/styling).
 
 ### `@fibrae/semi-scss-compile/core`
 

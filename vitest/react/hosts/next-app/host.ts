@@ -22,7 +22,7 @@ const prefixedLayout = `import './semi-my.css';
 
 ${layout}`;
 
-// The Tailwind page of the docs: the layer order comes first, and the root layout loads before every page
+// The Tailwind section of the styling page: the layer order comes first, and the root layout loads before every page
 const tailwindLayout = `import './semi-layer.css';
 import './tailwind.css';
 
