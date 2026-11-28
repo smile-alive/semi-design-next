@@ -1,6 +1,7 @@
 // Client-only React with Vite, written as the getting-started page does: `vite build` needs the Semi plugin, the dev
-// server does not (the `no-plugin` variant). The tailwind variant follows the Tailwind page.
-import { modalOpens, primaryButton, selectOpens, tailwindCoexist } from '../../../hosts/checks.ts';
+// server does not (the `no-plugin` variant). The tailwind, css-modules, panda and stylex variants follow the matching
+// sections of the styling page.
+import { modalOpens, primaryButton, selectOpens, styleOverride, tailwindCoexist } from '../../../hosts/checks.ts';
 import type { Host, HostPage, Variant } from '../../../hosts/types.ts';
 
 const INDEX_HTML = `<!doctype html>
@@ -51,7 +52,7 @@ import { App } from './App';
 createRoot(document.getElementById('root') as HTMLElement).render(<App />);
 `;
 
-// Layer order first, then Tailwind, then everything else, as the Tailwind page prescribes
+// Layer order first, then Tailwind, then everything else, as the Tailwind section of the styling page prescribes
 const TAILWIND_MAIN = `import './semi-layer.css';
 import './tailwind.css';
 import { createRoot } from 'react-dom/client';
@@ -131,12 +132,97 @@ export function App() {
 }
 `;
 
+function styleMain(stylesheet: string) {
+    return `import '${stylesheet}';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+
+createRoot(document.getElementById('root') as HTMLElement).render(<App />);
+`;
+}
+
+function styleApp(imports: string, root: string, body: string) {
+    return `import { Button, Card } from '@fibrae/semi-ui-react';
+${imports}
+import { useMarkHydrated } from './hydrated';
+
+export function App() {
+    useMarkHydrated();
+    return (
+        <>
+            <Button id="sx-control" type="primary" theme="solid">
+                Control
+            </Button>
+            <Button id="sx-padding" type="primary" theme="solid" ${root}>
+                Primary
+            </Button>
+            <Card id="sx-card" classNames={{ body: ${body} }}>
+                Body
+            </Card>
+        </>
+    );
+}
+`;
+}
+
+const CSS_MODULE = `.padding {
+    padding: 0;
+}
+
+.body {
+    padding: 0;
+}
+`;
+
+// Panda's own layer order with `semi` placed after its reset and base
+const PANDA_CSS = `@layer reset, base, semi, tokens, recipes, utilities;
+`;
+
+const PANDA_CONFIG = `import { defineConfig } from '@pandacss/dev';
+
+export default defineConfig({
+    presets: ['@pandacss/preset-base', '@pandacss/preset-panda'],
+    preflight: true,
+    include: ['./src/**/*.{js,jsx,ts,tsx}'],
+    exclude: [],
+    outdir: 'styled-system',
+});
+`;
+
+const PANDA_VITE_CONFIG = `import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [pandacss(), semi(), react()],
+});
+`;
+
+const STYLEX_VITE_CONFIG = `import semi from '@fibrae/semi-vite-plugin';
+import stylex from '@stylexjs/unplugin';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [stylex.vite({ useCSSLayers: { before: ['semi'] } }), semi(), react()],
+});
+`;
+
+const STYLEX_IMPORTS = `import * as stylex from '@stylexjs/stylex';
+
+const styles = stylex.create({
+    padding: { padding: 0 },
+    body: { padding: 0 },
+});`;
+
 function page(checks: HostPage['checks']): HostPage {
     return { name: 'home', path: '/', ready: 'body[data-hydrated]', checks };
 }
 
 const defaultChecks = [primaryButton('#btn-primary'), selectOpens('#select-probe', 'OptC'), modalOpens('#btn-modal', 'ModalTitle')];
 const tailwindChecks = [tailwindCoexist()];
+const styleChecks = [styleOverride()];
 
 function dev(checks: HostPage['checks']): Variant['dev'] {
     return { command: ['vite', '--strictPort', '--port', '{port}'], pages: [page(checks)] };
@@ -181,6 +267,38 @@ export default {
                 'src/tailwind.css': TAILWIND_CSS,
             },
             ...steps(tailwindChecks),
+        },
+        {
+            name: 'css-modules',
+            files: {
+                'src/App.tsx': styleApp("import styles from './app.module.css';", 'className={styles.padding}', 'styles.body'),
+                'src/app.module.css': CSS_MODULE,
+            },
+            ...steps(styleChecks),
+        },
+        {
+            name: 'panda',
+            deps: { '@pandacss/dev': '2.6.0', '@pandacss/preset-base': '2.6.0', '@pandacss/preset-panda': '2.6.0', '@pandacss/vite': '2.6.0' },
+            files: {
+                'vite.config.ts': PANDA_VITE_CONFIG,
+                'panda.config.ts': PANDA_CONFIG,
+                'src/index.css': PANDA_CSS,
+                'src/main.tsx': styleMain('./index.css'),
+                'src/App.tsx': styleApp("import { css } from '../styled-system/css';", "className={css({ padding: '0' })}", "css({ padding: '0' })"),
+            },
+            ...steps(styleChecks),
+        },
+        {
+            name: 'stylex',
+            deps: { '@stylexjs/stylex': '0.19.2', '@stylexjs/unplugin': '0.19.2' },
+            files: {
+                'vite.config.ts': STYLEX_VITE_CONFIG,
+                // StyleX appends its output to a CSS entry during `vite build`
+                'src/index.css': 'body {\n    margin: 0;\n}\n',
+                'src/main.tsx': styleMain('./index.css'),
+                'src/App.tsx': styleApp(STYLEX_IMPORTS, '{...stylex.props(styles.padding)}', 'stylex.props(styles.body).className'),
+            },
+            ...steps(styleChecks),
         },
     ],
     expectedFailures: [],

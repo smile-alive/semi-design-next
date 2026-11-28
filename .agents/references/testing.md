@@ -146,7 +146,7 @@
 | `ExpectedFailure` | `check`、`issue`、`evidence`，见下文                                                                                                                                         |
 
 - 检查 id 为 `<变体>/<dev|build|prod>[/<页面>][/<检查名>]`，运行前就能确定。页面检查依序跑在同一个已 hydration 的页面上，`idsStable()` 放在会打开弹层的检查之前；运行器给每个页面追加 `console`（控制台 error、pageerror、hydration 告警）。
-- 宿主配置只写用户文档里的写法（入门页与 Tailwind 页），不为夹具加额外配置；共用断言放 `checks.ts`，不在各 `host.ts` 里重复。
+- 宿主配置只写用户文档里的写法（入门页与「样式方案搭配」页），不为夹具加额外配置；共用断言放 `checks.ts`，不在各 `host.ts` 里重复。
 - 新增宿主只加 `host.ts`，运行器按 `vitest/*/hosts/*/host.ts` 自动发现。
 
 ### 预期失败清单
@@ -158,7 +158,7 @@
 
 ### 何时跑
 
-- 改动构建插件（`semi-vite`、`semi-nuxt`、`semi-next`、`semi-webpack`、`semi-rspack`）、包的发布形态（`exports`、`dist` 结构、`'use client'`、条件导出）、宿主相关代码（`vitest/hosts/`、各 `host.ts`），以及 Tailwind 文档或 `tailwind.css` 产物时跑；改组件逻辑不需要跑。
+- 改动构建插件（`semi-vite`、`semi-nuxt`、`semi-next`、`semi-webpack`、`semi-rspack`）、包的发布形态（`exports`、`dist` 结构、`'use client'`、条件导出）、宿主相关代码（`vitest/hosts/`、各 `host.ts`），以及「样式方案搭配」文档或 `tailwind.css` 产物时跑；改组件逻辑不需要跑。
 - 需要网络或预热的 pnpm store，先 `pnpm build`。
 - `pnpm test:hosts [宿主...] [--full] [--keep]`：默认每个宿主只跑第一个变体，`--full` 跑全部变体；只传宿主名则只跑这些宿主。有 FAIL、「清单过期」或「环境」时退出码为 1。
 - `--keep`：全部通过时也保留临时目录（失败时本来就保留），并打印临时目录、各变体的 app 目录和 dev 命令。手动起 dev：进入 app 目录，把 `node_modules/.bin` 放进 `PATH`，执行打印出的命令，`{port}` 换成空闲端口。用完用 `trash` 删除临时目录。

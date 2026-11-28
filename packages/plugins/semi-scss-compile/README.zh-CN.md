@@ -64,7 +64,7 @@ const theme = compileTailwindTheme({ foundationPath: 'node_modules/@fibrae/semi-
 
 `Options` 为 `foundationPath?`、`iconPath?`（缺省解析本包依赖的 foundation、icons-core）、`outputPath`、`isMin?`、`prefixCls?`、`cssLayer?`；`AiOptions` 去掉 `iconPath`，增加 `aiFoundationPath`。`compileSemiCss` 与 `compileSemiAiCss` 不读写 `outputPath`，只返回字符串。`compileTailwindTheme` 不做缺省解析，pnpm 下要把 `@fibrae/semi-foundation` 作为应用的直接依赖安装。
 
-`compileTailwindTheme` 把 `--semi-color-*` 映射为 `--color-semi-color-*`，并映射圆角、阴影、缓动、间距、字号、行高、字重、字体族和调色板色阶；渐变跳过，未知的颜色形状抛错。Tailwind 的使用方式见 [Tailwind 文档](../../../website/content/ecosystem/tailwind)。
+`compileTailwindTheme` 把 `--semi-color-*` 映射为 `--color-semi-color-*`，并映射圆角、阴影、缓动、间距、字号、行高、字重、字体族和调色板色阶；渐变跳过，未知的颜色形状抛错。Tailwind 的使用方式见[样式方案搭配](../../../website/content/ecosystem/styling)的 Tailwind 一节。
 
 ### `@fibrae/semi-scss-compile/core`
 

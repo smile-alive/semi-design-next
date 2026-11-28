@@ -142,7 +142,7 @@ const tailwindPage = `<script setup lang="ts">
 </template>
 `;
 
-// The Tailwind page of the docs, Nuxt section: the layer order sits in the Tailwind entry itself, because Nuxt's dev SSR
+// The Tailwind section of the styling page, Nuxt part: the layer order sits in the Tailwind entry itself, because Nuxt's dev SSR
 // links a separate semi-layer.css after tailwind.css, which leaves Semi above the utilities until hydration
 function tailwindFiles(options = '') {
     return {

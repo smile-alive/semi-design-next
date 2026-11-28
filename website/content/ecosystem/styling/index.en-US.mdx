@@ -1,22 +1,34 @@
 ---
 frameworks: [react, vue, solid, svelte]
-title: With TailwindCSS
+title: Styling Libraries
 icon: doc-tailwind
 order: 13
-brief: Use TailwindCSS and Semi more elegantly
+brief: Use Semi in projects styled with Tailwind, CSS Modules, Panda CSS or StyleX
 ---
 
-## Notice
+## Style layers
 
-<br />
+Semi does not depend on any third-party styling library. When a project also uses Tailwind, CSS Modules, Panda CSS or StyleX, configure it as the matching section of this page describes.
 
-This page will provide best practices for some issues encountered when using atomic style libraries such as TailwindCSS (v4) with Semi.
+Every stylesheet Semi ships is wrapped in `@layer semi { ... }`: the compiled CSS of each framework's component library, such as `@fibrae/semi-ui-react` (including `styles.css`), and the output of the Semi theme plugins (`@fibrae/semi-webpack-plugin`, `@fibrae/semi-rspack-plugin`, `@fibrae/semi-vite-plugin` and `@fibrae/semi-next`), whose `cssLayer` option defaults to `true`. Keep the default and do not pass `cssLayer: false`, or Semi's styles leave the control of the layer order.
 
-These problems are often encountered when other component libraries are used with Tailwind, but Semi provides official solutions. It is recommended to follow the instructions in this article to configure the project correctly.
+Cascade layers decide which styles win: a layer declared later wins over an earlier one, and unlayered styles win over every layer, whatever the selector specificity. So:
 
-<Notice title="Note">Semi does not rely on any third-party style libraries and can run without installing Tailwind. If you do not use atomic libraries such as Tailwind, please close this page directly.</Notice>
+- Unlayered styles (CSS Modules, StyleX's default output) always override Semi and need no setup.
+- Libraries that bring their own layers (Tailwind, Panda CSS, StyleX with `useCSSLayers`) need a layer order declaration: the layers that reset browser defaults go before `semi`, the layers for component styles and utilities go after it. The first `@layer` statement that names a layer fixes its position, so the declaration has to load before any other stylesheet.
 
-### 1. Solve the problem of style override priority
+| Library     | Layer order                                                       |
+| ----------- | ----------------------------------------------------------------- |
+| Tailwind v4 | `@layer theme, base, semi, components, utilities;`                |
+| CSS Modules | No declaration needed                                             |
+| Panda CSS   | `@layer reset, base, semi, tokens, recipes, utilities;`           |
+| StyleX      | None by default; with `useCSSLayers`, pass `{ before: ['semi'] }` |
+
+Classes for the root element go in `className` (`class` in Vue, Solid and Svelte). Classes for inner elements (such as Card's body, Select's dropdown or Modal's mask) go in `classNames` and inline styles in `styles`, both keyed by part name; each component's API table lists its parts. `classNames` and `styles` in the global `overrideDefaultProps` are defaults that a prop passed to the component replaces as a whole, not key by key.
+
+## Tailwind
+
+### Declare the layer order
 
 #### Problem performance
 
@@ -38,12 +50,6 @@ If it is 2, because Tailwind has a higher priority, its Preflight overwriting th
 #### Solution
 
 No matter which side of Tailwind or the component library has higher priority, problems will occur, so the solution lies in correctly handling the relationship between the priority of Preflight and the atomic classes required by users in the Tailwind style relative to the priority of the component library. **Declaring the layer order is a prerequisite of the integration, not an optional optimization.**
-
-**1. Semi styles are in the `semi` layer by default**
-
-Every stylesheet Semi ships is wrapped in `@layer semi { ... }`: the compiled CSS of each framework's component library, such as `@fibrae/semi-ui-react` (including `styles.css`), and the output of the Semi theme plugins (`@fibrae/semi-webpack-plugin`, `@fibrae/semi-rspack-plugin`, `@fibrae/semi-vite-plugin` and `@fibrae/semi-next`), whose `cssLayer` option defaults to `true`. Keep the default when using Tailwind and do not pass `cssLayer: false`: unlayered Semi styles are no longer controlled by the layer order and you are back to the two outcomes above.
-
-**2. Declare the layer order**
 
 1. Create a CSS file (e.g., `semi-layer.css`) with the following content, listing all five layers:
 
@@ -194,17 +200,11 @@ export default defineConfig({
 
 #### Principle
 
-Through the CSS Layer feature, priority setting of styles from different sources is achieved. All Semi styles are wrapped in `@layer semi { ... }`, and the declaration above sets the priority order of the layers:
+With the declaration above, `base` (including Preflight) has the lowest priority, Semi comes next, and Tailwind's `components` and the atomic classes set by the user (`p-0`, etc.) have the highest priority. So a single utility class overrides Semi's root element styles without `!important`.
 
-```css
-@layer theme, base, semi, components, utilities;
-```
+### Atomic classes on a component's inner elements
 
-It means that `base` (including Preflight) has the lowest priority, followed by Semi, while Tailwind's `components` and the atomic classes set by the user (`p-0`, etc.) have the highest priority. A layer declared later wins regardless of selector specificity, so a single utility class can override Semi's root element styles without `!important`.
-
-### 2. Atomic classes on a component's inner elements
-
-The root element takes atomic classes through `className` (`class` in Vue, Solid and Svelte). Inner elements, such as the body of a Card, the popup of a Select or the mask of a Modal, take them through `classNames`; `styles` sets their inline styles. Both are keyed by part name, and the API table of each component lists its parts. A part's classes go after the component's built-in classes, so utilities win through the layer order above.
+The root element takes atomic classes through `className` (`class` in Vue, Solid and Svelte), inner elements through `classNames`, and `styles` sets their inline styles. Through the layer order above, utilities override the component's styles directly.
 
 <Framework only="react">
 
@@ -244,9 +244,7 @@ The root element takes atomic classes through `className` (`class` in Vue, Solid
 
 </Framework>
 
-`classNames` and `styles` given in the global `overrideDefaultProps` are defaults: a value passed to the component replaces them as a whole instead of merging key by key.
-
-### 3. Solve the problem of using Semi Token in Tailwind atomic class (optional)
+### Semi tokens in atomic classes (optional)
 
 Tailwind supports users to configure their own Token to implement themes. At the same time, Semi also provides its own theme solution and corresponding Token. If you want to use Semi Token directly in the project, for example, set the text color of a span to `--semi-color-text-0` to automatically switch between light and dark colors to be consistent with the theme, you need to set the css `color: var(--semi-color-text-0)` separately, which is very inconvenient.
 
@@ -461,7 +459,7 @@ Semi switches to dark mode with the `theme-mode` attribute, not with Tailwind's 
 
 This variant only matches `[theme-mode='dark']`; it does not include `.semi-always-dark`.
 
-### 4. Known differences
+### Known differences
 
 With the layer order in place, Tailwind's Preflight still rewrites properties that Semi does not declare and leaves to the browser (UA) defaults. These components look different on a Tailwind page than on a blank page:
 
@@ -473,7 +471,412 @@ With the layer order in place, Tailwind's Preflight still rewrites properties th
 
 Semi declares `line-height` on the root element (`:root`) explicitly (the 20px to 14px ratio), so component heights no longer change with the host page's line height; only `.semi-always-light` and `.semi-always-dark` subtrees inherit the page's own value. The documentation site uses modern-normalize, so its line height and element defaults differ from a blank page; compare component sizes on the same page base.
 
-#### Overriding tokens at runtime
+## CSS Modules
+
+CSS Modules output is unlayered, so it always overrides Semi without a layer order declaration and without `!important`. Pass the classes the module exports to the root element and to `classNames`:
+
+<Framework only="react">
+
+```css
+/* app.module.css */
+.card {
+    width: 320px;
+}
+
+.body {
+    padding: 0;
+}
+```
+
+```jsx
+import { Card } from '@fibrae/semi-ui-react';
+import styles from './app.module.css';
+
+<Card className={styles.card} classNames={{ body: styles.body }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="vue">
+
+In a single-file component use `<style module>` and read the classes from `$style` in the template:
+
+```vue
+<template>
+    <Card :class="$style.card" :classNames="{ body: $style.body }">...</Card>
+</template>
+
+<style module>
+    .card {
+        width: 320px;
+    }
+
+    .body {
+        padding: 0;
+    }
+</style>
+```
+
+</Framework>
+
+<Framework only="solid">
+
+```css
+/* app.module.css */
+.card {
+    width: 320px;
+}
+
+.body {
+    padding: 0;
+}
+```
+
+```jsx
+import { Card } from '@fibrae/semi-ui-solid';
+import styles from './app.module.css';
+
+<Card class={styles.card} classNames={{ body: styles.body }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="svelte">
+
+A Svelte component's own `<style>` only reaches that component's elements, not the inside of a Semi component, so use a `.module.css` file:
+
+```css
+/* app.module.css */
+.card {
+    width: 320px;
+}
+
+.body {
+    padding: 0;
+}
+```
+
+```svelte
+<script lang="ts">
+    import { Card } from '@fibrae/semi-ui-svelte';
+    import styles from './app.module.css';
+</script>
+
+<Card class={styles.card} classNames={{ body: styles.body }}>...</Card>
+```
+
+</Framework>
+
+Popups (Select's `dropdown`, Modal, Tooltip and so on) render under `body` by default, outside the page component's DOM subtree, so a descendant selector such as `.wrapper :global(.semi-select-option)` cannot reach elements inside them; pass the class through the matching part instead. Unlayered element selectors (such as a global `button { line-height: 1 }`) also win over Semi and break component sizes; write class selectors only.
+
+## Panda CSS
+
+Panda puts its styles in five layers, `reset`, `base`, `tokens`, `recipes` and `utilities`, where `reset` is the Preflight that resets browser defaults. Panda's setup guide asks for a layer order declaration in the entry CSS; add `semi` after `base`:
+
+```css
+/* src/index.css */
+@layer reset, base, semi, tokens, recipes, utilities;
+```
+
+Without `semi` there are only two outcomes: when Semi's styles load first, Preflight resets the Button background to transparent; when Panda's styles load first, Semi wins over Panda's utilities. So import this file at the very top of the entry file, before any Semi component import.
+
+<Framework only="react">
+
+```js
+// main.tsx, must be at the very top
+import './index.css';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+```
+
+In a Vite project, follow Panda's guide and put `pandacss()` before the framework plugin, next to Semi's plugin:
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [pandacss(), semi(), react()],
+});
+```
+
+`css()` returns a class string; pass it to `className` and `classNames` directly:
+
+```jsx
+import { Card } from '@fibrae/semi-ui-react';
+import { css } from '../styled-system/css';
+
+<Card className={css({ width: '320px' })} classNames={{ body: css({ padding: '0' }) }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="vue">
+
+```js
+// main.ts, must be at the very top
+import './index.css';
+import { createApp } from 'vue';
+import App from './App.vue';
+```
+
+In a Vite project, follow Panda's guide and put `pandacss()` before the framework plugin, next to Semi's plugin; the `include` of `panda.config.ts` has to cover `.vue` files:
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [pandacss(), vue(), semi()],
+});
+```
+
+`css()` returns a class string; pass it to `class` and `classNames` directly:
+
+```vue
+<script setup lang="ts">
+    import { Card } from '@fibrae/semi-ui-vue';
+    import { css } from '../styled-system/css';
+</script>
+
+<template>
+    <Card :class="css({ width: '320px' })" :classNames="{ body: css({ padding: '0' }) }">...</Card>
+</template>
+```
+
+</Framework>
+
+<Framework only="solid">
+
+```js
+// index.tsx, must be at the very top
+import './index.css';
+import { render } from 'solid-js/web';
+import App from './App';
+```
+
+In a Vite project, follow Panda's guide and put `pandacss()` before the framework plugin, next to Semi's plugin:
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+
+export default defineConfig({
+    plugins: [pandacss(), solid(), semi()],
+});
+```
+
+`css()` returns a class string; pass it to `class` and `classNames` directly:
+
+```jsx
+import { Card } from '@fibrae/semi-ui-solid';
+import { css } from '../styled-system/css';
+
+<Card class={css({ width: '320px' })} classNames={{ body: css({ padding: '0' }) }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="svelte">
+
+```js
+// src/main.ts, must be at the very top
+import './index.css';
+import { mount } from 'svelte';
+import App from './App.svelte';
+```
+
+In a Vite project, follow Panda's guide and put `pandacss()` before the framework plugin, next to Semi's plugin; the `include` of `panda.config.ts` has to cover `.svelte` files:
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [pandacss(), svelte(), semi()],
+});
+```
+
+`css()` returns a class string; pass it to `class` and `classNames` directly:
+
+```svelte
+<script lang="ts">
+    import { Card } from '@fibrae/semi-ui-svelte';
+    import { css } from '../styled-system/css';
+</script>
+
+<Card class={css({ width: '320px' })} classNames={{ body: css({ padding: '0' }) }}>...</Card>
+```
+
+</Framework>
+
+Panda has no Semi token map; write `var(--semi-*)` in the styles, such as `css({ color: 'var(--semi-color-text-0)' })`, and the value follows the theme and dark mode.
+
+## StyleX
+
+By default StyleX emits unlayered atomic classes, which always win over Semi, so no layer order is needed. With `useCSSLayers` on (StyleX's Vite setup guide turns it on), StyleX's styles go into layers too; use `before` to put `semi` ahead of StyleX's layers. During `vite build` StyleX appends the generated styles to a CSS file the app imports, so the entry has to import at least one CSS file.
+
+<Framework only="react">
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import stylex from '@stylexjs/unplugin';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [stylex.vite({ useCSSLayers: { before: ['semi'] } }), semi(), react()],
+});
+```
+
+`stylex.props()` returns `{ className, style }`, which can be spread onto the root element. Parts take the two separately: the class goes into `classNames`, and `style` (only produced by dynamic values) into the same key of `styles`:
+
+```jsx
+import * as stylex from '@stylexjs/stylex';
+import { Card } from '@fibrae/semi-ui-react';
+
+const styles = stylex.create({
+    card: { width: 320 },
+    body: { padding: 0 },
+});
+
+<Card {...stylex.props(styles.card)} classNames={{ body: stylex.props(styles.body).className }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="vue">
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import stylex from '@stylexjs/unplugin';
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [stylex.vite({ useCSSLayers: { before: ['semi'] } }), vue(), semi()],
+});
+```
+
+StyleX's plugin runs before `@vitejs/plugin-vue`, so in dev it cannot process `stylex.create` inside a single-file component. Export `stylex.create` from a `.ts` file and only call `stylex.attrs()` in the component; it returns `class` and `style` as a string:
+
+```ts
+// styles.ts
+import * as stylex from '@stylexjs/stylex';
+
+export const styles = stylex.create({
+    card: { width: 320 },
+    body: { padding: 0 },
+});
+```
+
+```vue
+<script setup lang="ts">
+    import * as stylex from '@stylexjs/stylex';
+    import { Card } from '@fibrae/semi-ui-vue';
+    import { styles } from './styles';
+</script>
+
+<template>
+    <Card v-bind="stylex.attrs(styles.card)" :classNames="{ body: stylex.attrs(styles.body).class }">...</Card>
+</template>
+```
+
+</Framework>
+
+<Framework only="solid">
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import stylex from '@stylexjs/unplugin';
+import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+
+export default defineConfig({
+    plugins: [stylex.vite({ useCSSLayers: { before: ['semi'] } }), solid(), semi()],
+});
+```
+
+`stylex.attrs()` returns `class` and `style` as a string and can be spread onto the root element; for a part, take its `class`:
+
+```jsx
+import * as stylex from '@stylexjs/stylex';
+import { Card } from '@fibrae/semi-ui-solid';
+
+const styles = stylex.create({
+    card: { width: 320 },
+    body: { padding: 0 },
+});
+
+<Card {...stylex.attrs(styles.card)} classNames={{ body: stylex.attrs(styles.body).class }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="svelte">
+
+Following StyleX's SvelteKit guide, put the plugin after `svelte()` and drop its `enforce`, so StyleX processes the compiled components:
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import stylex from '@stylexjs/unplugin';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [svelte(), { ...stylex.vite({ useCSSLayers: { before: ['semi'] } }), enforce: undefined }, semi()],
+});
+```
+
+`stylex.attrs()` returns `class` and `style` as a string and can be spread onto the root element; for a part, take its `class`:
+
+```svelte
+<script lang="ts">
+    import * as stylex from '@stylexjs/stylex';
+    import { Card } from '@fibrae/semi-ui-svelte';
+
+    const styles = stylex.create({
+        card: { width: 320 },
+        body: { padding: 0 },
+    });
+</script>
+
+<Card {...stylex.attrs(styles.card)} classNames={{ body: stylex.attrs(styles.body).class }}>...</Card>
+```
+
+</Framework>
+
+StyleX style values can use `var(--semi-*)` directly, such as `color: 'var(--semi-color-text-0)'`, and the value follows the theme and dark mode.
+
+## Overriding tokens at runtime
 
 Semi declares its tokens on `:root`; tokens that change with the mode or read the palette are declared again on `[theme-mode='dark']`, `.semi-always-light` and `.semi-always-dark`. Override those with one unlayered rule per mode; unlayered styles always win over the `semi` layer:
 
@@ -489,4 +892,4 @@ Semi declares its tokens on `:root`; tokens that change with the mode or read th
 
 To change the mode of a local area only, also override `.semi-always-light` or `.semi-always-dark` (`.{prefixCls}-always-*` with a custom `prefixCls`).
 
-Spacing, font size, line height, font weight, font family, z-index, border width, border radius, the overlay color, `--semi-white` and `--semi-black` are the same in both modes and are declared on `:root` only, so one `:root` rule overrides them and `.semi-always-*` subtrees inherit it. Component stylesheets compute with `--semi-spacing-*` (except `none`, `loose` and `extra-loose`), `--semi-height-control-*`, `--semi-border-thickness`, `--semi-border-thickness-control` and `--semi-z-table-fixed` at compile time, so components use the compiled numbers instead of reading these variables; overriding them only affects Tailwind utilities. Change components through the theme's Sass variables.
+Spacing, font size, line height, font weight, font family, z-index, border width, border radius, the overlay color, `--semi-white` and `--semi-black` are the same in both modes and are declared on `:root` only, so one `:root` rule overrides them and `.semi-always-*` subtrees inherit it. Component stylesheets compute with `--semi-spacing-*` (except `none`, `loose` and `extra-loose`), `--semi-height-control-*`, `--semi-border-thickness`, `--semi-border-thickness-control` and `--semi-z-table-fixed` at compile time, so components use the compiled numbers instead of reading these variables; overriding them only affects styles that reference these variables directly (such as Tailwind utilities). Change components through the theme's Sass variables.

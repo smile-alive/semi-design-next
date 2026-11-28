@@ -1,22 +1,34 @@
 ---
 frameworks: [react, vue, solid, svelte]
-title: Tailwind 搭配使用
+title: 样式方案搭配
 icon: doc-tailwind
 order: 13
-brief: 更优雅地使用 TailwindCSS 与 Semi
+brief: 在 Tailwind、CSS Modules、Panda CSS、StyleX 项目中使用 Semi
 ---
 
-## 注意
+## 样式层级
 
-<br />
+Semi 不依赖任何第三方样式库。项目另用 Tailwind、CSS Modules、Panda CSS 或 StyleX 时，按本页对应的小节配置。
 
-本页将提供 TailwindCSS (v4) 等原子类样式库与 Semi 共同使用时遇到的一些问题的最佳实践。
+Semi 发布的所有样式都包裹在 `@layer semi { ... }` 中：各框架组件库（如 `@fibrae/semi-ui-react`）中编译好的 CSS（包括 `styles.css`），以及 Semi 主题插件（`@fibrae/semi-webpack-plugin`、`@fibrae/semi-rspack-plugin`、`@fibrae/semi-vite-plugin`、`@fibrae/semi-next`）的产物，插件的 `cssLayer` 选项默认为 `true`。保持默认，不要传入 `cssLayer: false`，否则 Semi 的样式不再受层顺序控制。
 
-这些问题在其他组件库与 Tailwind 共同使用时候也会经常遇到，但 Semi 提供了官方解决方案，建议按照本文说明，正确配置项目。
+CSS 层（cascade layer）决定样式的优先级：后声明的层优先级更高，未分层的样式高于所有层，与选择器权重无关。因此：
 
-<Notice title="注意">Semi 不依赖任何第三方样式库，没有安装 Tailwind 一样可以运行，如果你没有使用 Tailwind 等原子类库，可忽略以下内容</Notice>
+- 未分层的样式（CSS Modules、StyleX 的默认输出）总能覆盖 Semi，不需要配置。
+- 自带分层的样式库（Tailwind、Panda CSS、开启 `useCSSLayers` 的 StyleX）必须声明层顺序：重置浏览器默认样式的层排在 `semi` 之前，组件样式与工具类的层排在 `semi` 之后。层的顺序由第一次出现的 `@layer` 声明决定，所以这条声明要在所有样式之前引入。
 
-### 1. 解决样式覆盖优先级问题
+| 方案        | 层顺序                                                          |
+| ----------- | --------------------------------------------------------------- |
+| Tailwind v4 | `@layer theme, base, semi, components, utilities;`              |
+| CSS Modules | 不需要声明                                                      |
+| Panda CSS   | `@layer reset, base, semi, tokens, recipes, utilities;`         |
+| StyleX      | 默认不需要声明；开启 `useCSSLayers` 时传 `{ before: ['semi'] }` |
+
+根元素的类名写在 `className`（Vue、Solid、Svelte 为 `class`），内部元素（如 Card 的正文、Select 的弹出层、Modal 的遮罩）的类名写在 `classNames`，内联样式写在 `styles`。两者的键都是部位名，各组件的 API 表格列出了它的部位。全局 `overrideDefaultProps` 里的 `classNames`、`styles` 是默认值，组件传入时整体替换，不逐键合并。
+
+## Tailwind
+
+### 声明层顺序
 
 #### 问题表现
 
@@ -38,12 +50,6 @@ brief: 更优雅地使用 TailwindCSS 与 Semi
 #### 解决方案
 
 无论 Tailwind 和 组件库哪一方优先级高，都会出现问题，因此解决方式在于正确处理 Tailwind 样式中 Preflight 和用户需要的原子类的优先级相对于组件库优先级的关系。**声明层顺序是集成的前提，不是可选优化。**
-
-**1. Semi 样式默认位于 `semi` Layer 中**
-
-Semi 发布的所有样式都包裹在 `@layer semi { ... }` 中：各框架组件库（如 `@fibrae/semi-ui-react`）中编译好的 CSS（包括 `styles.css`），以及 Semi 主题插件（`@fibrae/semi-webpack-plugin`、`@fibrae/semi-rspack-plugin`、`@fibrae/semi-vite-plugin`、`@fibrae/semi-next`）的产物，插件的 `cssLayer` 选项默认为 `true`。与 Tailwind 同用时保持默认，不要传入 `cssLayer: false`，否则 Semi 的样式不再受层顺序控制，会回到上面的两种结果。
-
-**2. 声明层顺序**
 
 1. 创建一个 CSS 文件（如 `semi-layer.css`），内容如下，五层都要列出：
 
@@ -194,17 +200,11 @@ export default defineConfig({
 
 #### 原理
 
-通过 CSS Layer 特性，实现不同来源的样式的优先级设置。所有的 Semi 样式都包裹在 `@layer semi { ... }` 中，上面的声明设置了各层的优先级顺序：
+上面的声明让 `base`（含 Preflight）优先级最低，Semi 次之，Tailwind 的 `components` 与用户设置的原子类（`p-0` 等）优先级最高。因此单个类名的工具类就能覆盖 Semi 的根元素样式，不需要 `!important`。
 
-```css
-@layer theme, base, semi, components, utilities;
-```
+### 给组件内部元素写原子类
 
-含义为：`base`（含 Preflight）优先级最低，Semi 次之，Tailwind 的 `components` 与用户设置的原子类（`p-0` 等）优先级最高。后声明的层优先级更高，与选择器权重无关，因此单个类名的工具类就能覆盖 Semi 的根元素样式，不需要 `!important`。
-
-### 2. 给组件内部元素写原子类
-
-根元素的原子类写在 `className`（Vue、Solid、Svelte 为 `class`）。内部元素（如 Card 的正文、Select 的弹出层、Modal 的遮罩）的原子类写在 `classNames`，内联样式写在 `styles`，两者的键都是部位名，各组件的 API 表格列出了它的部位。部位类名排在组件自带类名之后，按上面的层顺序，原子类能直接覆盖组件样式。
+根元素的原子类写在 `className`（Vue、Solid、Svelte 为 `class`），内部元素的原子类写在 `classNames`，内联样式写在 `styles`。按上面的层顺序，原子类能直接覆盖组件样式。
 
 <Framework only="react">
 
@@ -244,9 +244,7 @@ export default defineConfig({
 
 </Framework>
 
-全局 `overrideDefaultProps` 里的 `classNames`、`styles` 是默认值，组件传入时整体替换，不逐键合并。
-
-### 3. 解决在 Tailwind 原子类中使用 Semi Token 的问题 (可选)
+### 在原子类中使用 Semi Token（可选）
 
 Tailwind 支持用户配置自己的 Token 来实现主题。同时 Semi 也提供了自己的主题方案与对应 Token 如果想在项目中直接使用 Semi Token，例如将一个 span 的文字颜色设置为 `--semi-color-text-0` 来实现亮暗色的颜色自动切换与主题保持一致，需要单独设置 css `color: var(--semi-color-text-0)`，很不方便。
 
@@ -461,7 +459,7 @@ Semi 的暗色开关是 `theme-mode` 属性，而不是 Tailwind 默认的 `pref
 
 该变体只认 `[theme-mode='dark']`，不包含 `.semi-always-dark`。
 
-### 4. 已知差异
+### 已知差异
 
 层顺序正确时，Tailwind 的 Preflight 仍会改写 Semi 没有显式声明、依赖浏览器默认值（UA 默认值）的属性。以下组件在 Tailwind 页面中的表现与空白页不同：
 
@@ -473,7 +471,412 @@ Semi 的暗色开关是 `theme-mode` 属性，而不是 Tailwind 默认的 `pref
 
 Semi 在根元素（`:root`）上显式声明了 `line-height`（20px 对 14px 的比例），组件高度不再随宿主页面的行高变化；只有 `.semi-always-light`、`.semi-always-dark` 子树继承页面自己的值。文档站使用 modern-normalize，空白页面与文档站的行高、元素默认样式不同，对照组件尺寸时请以同样的页面基座为准。
 
-#### 运行时覆盖 Token
+## CSS Modules
+
+CSS Modules 生成的样式不在任何层里，总能覆盖 Semi，不需要声明层顺序，也不需要 `!important`。把模块导出的类名传给根元素和 `classNames`：
+
+<Framework only="react">
+
+```css
+/* app.module.css */
+.card {
+    width: 320px;
+}
+
+.body {
+    padding: 0;
+}
+```
+
+```jsx
+import { Card } from '@fibrae/semi-ui-react';
+import styles from './app.module.css';
+
+<Card className={styles.card} classNames={{ body: styles.body }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="vue">
+
+单文件组件用 `<style module>`，模板里经 `$style` 取类名：
+
+```vue
+<template>
+    <Card :class="$style.card" :classNames="{ body: $style.body }">...</Card>
+</template>
+
+<style module>
+    .card {
+        width: 320px;
+    }
+
+    .body {
+        padding: 0;
+    }
+</style>
+```
+
+</Framework>
+
+<Framework only="solid">
+
+```css
+/* app.module.css */
+.card {
+    width: 320px;
+}
+
+.body {
+    padding: 0;
+}
+```
+
+```jsx
+import { Card } from '@fibrae/semi-ui-solid';
+import styles from './app.module.css';
+
+<Card class={styles.card} classNames={{ body: styles.body }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="svelte">
+
+Svelte 组件自带的 `<style>` 只作用于本组件的元素，碰不到 Semi 组件内部，改用 `.module.css` 文件：
+
+```css
+/* app.module.css */
+.card {
+    width: 320px;
+}
+
+.body {
+    padding: 0;
+}
+```
+
+```svelte
+<script lang="ts">
+    import { Card } from '@fibrae/semi-ui-svelte';
+    import styles from './app.module.css';
+</script>
+
+<Card class={styles.card} classNames={{ body: styles.body }}>...</Card>
+```
+
+</Framework>
+
+弹出层（Select 的 `dropdown`、Modal、Tooltip 等）默认渲染到 `body` 下，不在页面组件的 DOM 子树里，`.wrapper :global(.semi-select-option)` 这类后代选择器选不中弹层里的元素，改用对应的部位传类名。未分层的元素选择器（如全局的 `button { line-height: 1 }`）同样会压过 Semi，改坏组件的尺寸，只写类选择器。
+
+## Panda CSS
+
+Panda 把样式放在 `reset`、`base`、`tokens`、`recipes`、`utilities` 五个层里，`reset` 是重置浏览器默认样式的 Preflight。Panda 的接入指南要求在入口 CSS 里写一行层顺序声明，把 `semi` 加在 `base` 之后：
+
+```css
+/* src/index.css */
+@layer reset, base, semi, tokens, recipes, utilities;
+```
+
+没有 `semi` 时只有两种结果：Semi 的样式先加载，Preflight 会把 Button 的背景重置为透明；Panda 的样式先加载，Semi 压过 Panda 的原子类。因此这个文件要在入口文件的最顶部、所有 Semi 组件的 import 之前引入。
+
+<Framework only="react">
+
+```js
+// main.tsx，必须放在最顶部
+import './index.css';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+```
+
+Vite 项目按 Panda 的指南把 `pandacss()` 放在框架插件之前，与 Semi 的插件并列：
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [pandacss(), semi(), react()],
+});
+```
+
+`css()` 返回类名字符串，直接传给 `className` 和 `classNames`：
+
+```jsx
+import { Card } from '@fibrae/semi-ui-react';
+import { css } from '../styled-system/css';
+
+<Card className={css({ width: '320px' })} classNames={{ body: css({ padding: '0' }) }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="vue">
+
+```js
+// main.ts，必须放在最顶部
+import './index.css';
+import { createApp } from 'vue';
+import App from './App.vue';
+```
+
+Vite 项目按 Panda 的指南把 `pandacss()` 放在框架插件之前，与 Semi 的插件并列；`panda.config.ts` 的 `include` 要包含 `.vue` 文件：
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [pandacss(), vue(), semi()],
+});
+```
+
+`css()` 返回类名字符串，直接传给 `class` 和 `classNames`：
+
+```vue
+<script setup lang="ts">
+    import { Card } from '@fibrae/semi-ui-vue';
+    import { css } from '../styled-system/css';
+</script>
+
+<template>
+    <Card :class="css({ width: '320px' })" :classNames="{ body: css({ padding: '0' }) }">...</Card>
+</template>
+```
+
+</Framework>
+
+<Framework only="solid">
+
+```js
+// index.tsx，必须放在最顶部
+import './index.css';
+import { render } from 'solid-js/web';
+import App from './App';
+```
+
+Vite 项目按 Panda 的指南把 `pandacss()` 放在框架插件之前，与 Semi 的插件并列：
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+
+export default defineConfig({
+    plugins: [pandacss(), solid(), semi()],
+});
+```
+
+`css()` 返回类名字符串，直接传给 `class` 和 `classNames`：
+
+```jsx
+import { Card } from '@fibrae/semi-ui-solid';
+import { css } from '../styled-system/css';
+
+<Card class={css({ width: '320px' })} classNames={{ body: css({ padding: '0' }) }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="svelte">
+
+```js
+// src/main.ts，必须放在最顶部
+import './index.css';
+import { mount } from 'svelte';
+import App from './App.svelte';
+```
+
+Vite 项目按 Panda 的指南把 `pandacss()` 放在框架插件之前，与 Semi 的插件并列；`panda.config.ts` 的 `include` 要包含 `.svelte` 文件：
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import pandacss from '@pandacss/vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [pandacss(), svelte(), semi()],
+});
+```
+
+`css()` 返回类名字符串，直接传给 `class` 和 `classNames`：
+
+```svelte
+<script lang="ts">
+    import { Card } from '@fibrae/semi-ui-svelte';
+    import { css } from '../styled-system/css';
+</script>
+
+<Card class={css({ width: '320px' })} classNames={{ body: css({ padding: '0' }) }}>...</Card>
+```
+
+</Framework>
+
+Panda 没有 Semi Token 的映射文件，在样式里直接写 `var(--semi-*)`，如 `css({ color: 'var(--semi-color-text-0)' })`，取值随主题和暗色模式变化。
+
+## StyleX
+
+StyleX 默认把样式输出为未分层的原子类，总能覆盖 Semi，不需要声明层顺序。开启 `useCSSLayers`（StyleX 的 Vite 接入指南里开启了）后，StyleX 的样式也进了层，要用 `before` 把 `semi` 排在 StyleX 的层前面。StyleX 在 `vite build` 时把生成的样式追加到应用引入的 CSS 文件里，入口文件要引入至少一个 CSS 文件。
+
+<Framework only="react">
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import stylex from '@stylexjs/unplugin';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [stylex.vite({ useCSSLayers: { before: ['semi'] } }), semi(), react()],
+});
+```
+
+`stylex.props()` 返回 `{ className, style }`，可以直接展开到根元素。部位要分开传：类名放进 `classNames`，`style`（只有动态值才会产生）放进 `styles` 的同名键：
+
+```jsx
+import * as stylex from '@stylexjs/stylex';
+import { Card } from '@fibrae/semi-ui-react';
+
+const styles = stylex.create({
+    card: { width: 320 },
+    body: { padding: 0 },
+});
+
+<Card {...stylex.props(styles.card)} classNames={{ body: stylex.props(styles.body).className }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="vue">
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import stylex from '@stylexjs/unplugin';
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [stylex.vite({ useCSSLayers: { before: ['semi'] } }), vue(), semi()],
+});
+```
+
+StyleX 的插件先于 `@vitejs/plugin-vue` 运行，dev 下处理不到单文件组件里的 `stylex.create`。把 `stylex.create` 放在 `.ts` 文件里导出，组件里只调用 `stylex.attrs()`，它返回 `class` 和字符串形式的 `style`：
+
+```ts
+// styles.ts
+import * as stylex from '@stylexjs/stylex';
+
+export const styles = stylex.create({
+    card: { width: 320 },
+    body: { padding: 0 },
+});
+```
+
+```vue
+<script setup lang="ts">
+    import * as stylex from '@stylexjs/stylex';
+    import { Card } from '@fibrae/semi-ui-vue';
+    import { styles } from './styles';
+</script>
+
+<template>
+    <Card v-bind="stylex.attrs(styles.card)" :classNames="{ body: stylex.attrs(styles.body).class }">...</Card>
+</template>
+```
+
+</Framework>
+
+<Framework only="solid">
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import stylex from '@stylexjs/unplugin';
+import { defineConfig } from 'vite';
+import solid from 'vite-plugin-solid';
+
+export default defineConfig({
+    plugins: [stylex.vite({ useCSSLayers: { before: ['semi'] } }), solid(), semi()],
+});
+```
+
+`stylex.attrs()` 返回 `class` 和字符串形式的 `style`，可以直接展开到根元素；部位的类名取它的 `class`：
+
+```jsx
+import * as stylex from '@stylexjs/stylex';
+import { Card } from '@fibrae/semi-ui-solid';
+
+const styles = stylex.create({
+    card: { width: 320 },
+    body: { padding: 0 },
+});
+
+<Card {...stylex.attrs(styles.card)} classNames={{ body: stylex.attrs(styles.body).class }}>
+    ...
+</Card>;
+```
+
+</Framework>
+
+<Framework only="svelte">
+
+按 StyleX 的 SvelteKit 指南，把插件放在 `svelte()` 之后并去掉 `enforce`，让 StyleX 处理编译后的组件：
+
+```ts
+// vite.config.ts
+import semi from '@fibrae/semi-vite-plugin';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import stylex from '@stylexjs/unplugin';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+    plugins: [svelte(), { ...stylex.vite({ useCSSLayers: { before: ['semi'] } }), enforce: undefined }, semi()],
+});
+```
+
+`stylex.attrs()` 返回 `class` 和字符串形式的 `style`，可以直接展开到根元素；部位的类名取它的 `class`：
+
+```svelte
+<script lang="ts">
+    import * as stylex from '@stylexjs/stylex';
+    import { Card } from '@fibrae/semi-ui-svelte';
+
+    const styles = stylex.create({
+        card: { width: 320 },
+        body: { padding: 0 },
+    });
+</script>
+
+<Card {...stylex.attrs(styles.card)} classNames={{ body: stylex.attrs(styles.body).class }}>...</Card>
+```
+
+</Framework>
+
+StyleX 的样式值可以直接写 `var(--semi-*)`，如 `color: 'var(--semi-color-text-0)'`，取值随主题和暗色模式变化。
+
+## 运行时覆盖 Token
 
 Semi 的 Token 声明在 `:root` 上，随模式变化或引用调色板的 Token 还会在 `[theme-mode='dark']`、`.semi-always-light`、`.semi-always-dark` 上重新声明。覆盖这类 Token 时按模式各写一条未分层的规则，未分层的样式总是优先于 `semi` 层：
 
@@ -489,4 +892,4 @@ Semi 的 Token 声明在 `:root` 上，随模式变化或引用调色板的 Toke
 
 只想改局部区域的模式时，还需要覆盖 `.semi-always-light` 或 `.semi-always-dark`（自定义 `prefixCls` 时为 `.{prefixCls}-always-*`）。
 
-间距、字号、行高、字重、字体族、z-index、描边宽度、圆角、蒙层色以及 `--semi-white`、`--semi-black` 在两种模式下取值相同，只声明在 `:root` 上，一条 `:root` 规则即可覆盖，`.semi-always-*` 子树也会继承。其中 `--semi-spacing-*`（`none`、`loose`、`extra-loose` 除外）、`--semi-height-control-*`、`--semi-border-thickness`、`--semi-border-thickness-control`、`--semi-z-table-fixed` 在组件样式里参与了编译期计算，组件使用编译好的数值而不读取这些变量，覆盖它们只影响 Tailwind 原子类；要改组件需通过主题的 Sass 变量。
+间距、字号、行高、字重、字体族、z-index、描边宽度、圆角、蒙层色以及 `--semi-white`、`--semi-black` 在两种模式下取值相同，只声明在 `:root` 上，一条 `:root` 规则即可覆盖，`.semi-always-*` 子树也会继承。其中 `--semi-spacing-*`（`none`、`loose`、`extra-loose` 除外）、`--semi-height-control-*`、`--semi-border-thickness`、`--semi-border-thickness-control`、`--semi-z-table-fixed` 在组件样式里参与了编译期计算，组件使用编译好的数值而不读取这些变量，覆盖它们只影响直接引用这些变量的样式（如 Tailwind 原子类）；要改组件需通过主题的 Sass 变量。

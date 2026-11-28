@@ -379,7 +379,7 @@ export default function Prefix() {
             },
             true
         ),
-        // The Tailwind page of the docs: the layer order comes before the Tailwind entry and Semi's stylesheet
+        // The Tailwind section of the styling page: the layer order comes before the Tailwind entry and Semi's stylesheet
         variant('tailwind', [tailwind], [], {
             deps: { [UI]: '*', '@tailwindcss/vite': '4.3.3', tailwindcss: '4.3.3' },
             files: {
