@@ -1,0 +1,2 @@
+/* Panda's own layer order with `semi` placed after its reset and base */
+@layer reset, base, semi, tokens, recipes, utilities;

@@ -1,5 +1,6 @@
 // Installs the packed Semi packages into real host apps (server-rendering frameworks and client-only bundlers) and
-// checks dev and production the way a user would run them. Hosts are `vitest/<framework>/hosts/<host>/host.ts`.
+// checks dev and production the way a user would run them. Hosts are `vitest/<framework>/hosts/<host>/host.ts`; each
+// variant's app is the host's `app/` folder with `variants/<variant>/` copied over it.
 // Usage: pnpm test:hosts [host...] [--full] [--keep]. Run after `pnpm build`; needs the network or a warm pnpm store.
 // --keep leaves the work directory in place after a passing run, to start a host app by hand.
 import assert from 'node:assert';
@@ -206,10 +207,18 @@ async function runHost({ file, framework, name }: (typeof targets)[number], resu
     const host = (await import(pathToFileURL(path.join(rootDir, file)).href)).default as Host;
     const variantNames = host.variants.map((variant) => variant.name);
     assert.ok(variantNames.length > 0 && new Set(variantNames).size === variantNames.length, `${file}: variant names must be present and unique`);
+    const hostDir = path.join(rootDir, path.dirname(file));
+    assert.ok(fs.existsSync(path.join(hostDir, 'app')), `${file}: no app/ next to it`);
+    const overlays = fs.existsSync(path.join(hostDir, 'variants')) ? fs.readdirSync(path.join(hostDir, 'variants')) : [];
+    assert.deepEqual(
+        overlays.filter((overlay) => !variantNames.includes(overlay)),
+        [],
+        `${file}: variants/ folders without a variant of that name`
+    );
     const variants = options.full ? host.variants : host.variants.slice(0, 1);
     console.log(`\n${name} (${framework}): ${variants.map((variant) => variant.name).join(', ')}`);
     for (const variant of variants) {
-        await runVariant(host, name, variant, results);
+        await runVariant(host, hostDir, name, variant, results);
     }
 
     const ran = new Set(variants.map((variant) => variant.name));
@@ -236,7 +245,7 @@ function pad(text: string, columns: number) {
     return text + ' '.repeat(Math.max(columns - width(text), 0));
 }
 
-async function runVariant(host: Host, hostName: string, variant: Variant, results: Result[]) {
+async function runVariant(host: Host, hostDir: string, hostName: string, variant: Variant, results: Result[]) {
     const variantDir = path.join(workDir, hostName, variant.name);
     const appDir = path.join(variantDir, 'app');
     const envPrefix = Object.entries(variant.env ?? {}).map(([key, value]) => `${key}=${value} `);
@@ -366,8 +375,10 @@ async function runVariant(host: Host, hostName: string, variant: Variant, result
         skip([...devIds, ...buildIds, ...prodIds], 'install');
         return;
     }
-    for (const [file, content] of Object.entries({ ...host.files, ...variant.files })) {
-        write(path.join(appDir, file), content);
+    fs.cpSync(path.join(hostDir, 'app'), appDir, { recursive: true });
+    const overlay = path.join(hostDir, 'variants', variant.name);
+    if (fs.existsSync(overlay)) {
+        fs.cpSync(overlay, appDir, { recursive: true });
     }
     const dependencies = Object.fromEntries(Object.entries(deps).map(([dep, version]) => [dep, tarballs[dep] ?? version]));
     write(path.join(appDir, 'package.json'), JSON.stringify({ name: `semi-host-${hostName}`, private: true, type: 'module', dependencies }, null, 4));

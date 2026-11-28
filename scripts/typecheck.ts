@@ -23,7 +23,7 @@ const source = [
         .toSorted(),
     ...sorted('website/tsconfig*.json'),
 ];
-const vitest = [...sorted('vitest/tsconfig*.json'), ...sorted('vitest/*/tsconfig*.json')];
+const vitest = [...sorted('vitest/tsconfig*.json'), ...sorted('vitest/*/tsconfig*.json')].filter((config) => !isContainer(config));
 
 // CI checks the two parts in parallel jobs; together they cover every config, so a new one cannot fall outside both
 const part = process.argv[2];
@@ -35,7 +35,7 @@ const failed = new Set<string>();
 // A vitest config missing from the root references is not type-checked by the editor or by `tsc -b`
 if (part !== 'source') {
     const referenced = new Set<string>(readConfig('tsconfig.json').references.map((reference: { path: string }) => path.normalize(reference.path)));
-    for (const config of globSync('vitest/**/tsconfig*.json').filter((config) => !referenced.has(config))) {
+    for (const config of globSync('vitest/**/tsconfig*.json').filter((config) => !referenced.has(config) && !isContainer(config))) {
         console.error(`${config} is missing from tsconfig.json references`);
         failed.add(config);
     }

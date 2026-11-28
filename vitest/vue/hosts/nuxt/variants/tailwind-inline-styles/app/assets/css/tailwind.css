@@ -1,0 +1,7 @@
+/* The layer order lives in this entry: Nuxt's dev SSR links a separate semi-layer.css after tailwind.css, which leaves Semi above the utilities until hydration */
+@layer theme, base, semi, components, utilities;
+
+@import 'tailwindcss';
+@import '@fibrae/semi-ui-vue/tailwind.css';
+
+@custom-variant dark (&:where([theme-mode='dark'], [theme-mode='dark'] *));

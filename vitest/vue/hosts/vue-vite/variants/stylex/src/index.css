@@ -1,0 +1,4 @@
+/* StyleX appends its output to a CSS entry during `vite build` */
+body {
+    margin: 0;
+}

@@ -30,7 +30,7 @@
         "packages/plugins/*/test/run.ts",
         "vitest/packed",
         "vitest/hosts",
-        "vitest/*/hosts",
+        "vitest/*/hosts/*/host.ts",
         "vitest/framework.ts",
         "vitest/index.ts",
         "vitest/specs/__tests__",

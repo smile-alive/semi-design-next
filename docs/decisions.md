@@ -247,7 +247,7 @@ Toast、Notification、Modal 的静态方法在服务端抛出说明性错误，
 
 **宿主夹具**（2026-10-25）
 
-运行器在 `vitest/hosts/`，每个宿主一个描述文件 `vitest/<框架>/hosts/<宿主>/host.ts`，由它把宿主应用写进临时目录，仓库不放宿主源文件。命令 `pnpm test:hosts`，需要网络，不进 `check`。
+运行器在 `vitest/hosts/`，每个宿主一个目录 `vitest/<框架>/hosts/<宿主>/`：`host.ts` 描述依赖、变体、命令和检查，宿主应用是同目录的真实文件，`app/` 放基础应用，`variants/<变体>/` 放该变体新增或替换的文件，运行时复制进临时目录。应用文件不进 lint 与类型检查（依赖只装在临时目录），照常格式化。命令 `pnpm test:hosts`，需要网络，不进 `check`。
 
 ### 构建、样式与文档站
 

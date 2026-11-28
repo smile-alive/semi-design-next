@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@import '@fibrae/semi-ui-svelte/tailwind.css';
+
+@custom-variant dark (&:where([theme-mode='dark'], [theme-mode='dark'] *));
