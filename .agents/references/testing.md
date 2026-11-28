@@ -128,7 +128,7 @@
 
 ### 目录与运行
 
-- 运行器和共用断言在 `vitest/hosts/`：`run.ts`（运行器，不写框架名）、`types.ts`（`host.ts` 的类型）、`checks.ts`（共用断言）。
+- 运行器和共用断言在 `vitest/hosts/`：`run.ts`（运行器，不写框架名；每个变体展开成一棵检查树，节点失败时其下的检查记 SKIP）、`process.ts`（子进程与服务器）、`report.ts`（结果判定与输出）、`types.ts`（`host.ts` 的类型）、`checks.ts`（共用断言）。
 - 每个宿主一个目录 `vitest/<框架>/hosts/<宿主>/`：`host.ts` 默认导出 `Host`；`app/` 放基础应用的真实文件；`variants/<变体>/` 放该变体新增或替换的文件，目录名必须是已声明的变体名，没有差异的变体不建目录。宿主名取自路径，跨框架不能重名。现有宿主：`next-app`、`next-pages`、`react-router`、`react-vite`、`react-webpack`、`react-rspack`、`nuxt`、`vue-vite`、`vue-webpack`、`vue-rspack`、`solidstart`、`solid-vite`、`solid-webpack`、`solid-rspack`、`sveltekit`、`svelte-vite`。
 - 运行器先对全部可发布包（含已有 `dist` 的私有包）`pnpm pack` 一次。每个变体在仓库外的临时目录先复制 `app/`，再把 `variants/<变体>/` 覆盖上去，`package.json` 用 `file:` 指向 tarball，`pnpm-workspace.yaml` 的 overrides 把 Semi 包之间的依赖也指向 tarball，再 `pnpm install`。
 - 安装失败时：缺的是 Semi 包，报 FAIL；否则（registry、网络或 pnpm store）报「环境」，该变体的其余检查标 SKIP。
