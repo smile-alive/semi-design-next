@@ -2,7 +2,6 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import type { Compiler } from 'webpack';
 import { assertNoStyleOptionsWithOmitCss } from '@fibrae/semi-scss-compile/core';
-import { transformPath } from './utils';
 
 const require = createRequire(import.meta.url);
 
@@ -22,8 +21,8 @@ export interface SemiWebpackPluginOptions {
     overrideStylesheetLoaders?: (loaders: any[]) => any[];
 }
 
-const SEMI_DIST_JS_RE = /@fibrae\/semi-(ui-react|ui-vue|ui-solid|ui-svelte|ai-react|ai-vue|ai-solid|ai-svelte|icons-react|icons-vue|icons-solid|icons-svelte)\/dist\/.+\.js$/;
-const SEMI_DIST_SCSS_RE = /@fibrae\/semi-(ui-react|ui-vue|ui-solid|ui-svelte|ai-react|ai-vue|ai-solid|ai-svelte|icons-core|icons-vue|icons-solid|icons-svelte|foundation|ai-foundation)\/dist\/.+\.scss$/;
+const SEMI_DIST_JS_RE = /@fibrae[\\/]+semi-(ui-react|ui-vue|ui-solid|ui-svelte|ai-react|ai-vue|ai-solid|ai-svelte|icons-react|icons-vue|icons-solid|icons-svelte)[\\/]+dist[\\/]+.+\.js$/;
+const SEMI_DIST_SCSS_RE = /@fibrae[\\/]+semi-(ui-react|ui-vue|ui-solid|ui-svelte|ai-react|ai-vue|ai-solid|ai-svelte|icons-core|icons-vue|icons-solid|icons-svelte|foundation|ai-foundation)[\\/]+dist[\\/]+.+\.scss$/;
 
 export default class SemiWebpackPlugin {
     options: SemiWebpackPluginOptions;
@@ -34,8 +33,7 @@ export default class SemiWebpackPlugin {
     }
 
     #omitCss(module: any) {
-        const compatiblePath = transformPath(module.resource);
-        if (SEMI_DIST_JS_RE.test(compatiblePath)) {
+        if (SEMI_DIST_JS_RE.test(module.resource)) {
             module.loaders ||= [];
             module.loaders.push({
                 loader: loaderPath('semi-omit-css-loader'),
@@ -44,14 +42,13 @@ export default class SemiWebpackPlugin {
     }
 
     #customTheme(module: any) {
-        const compatiblePath = transformPath(module.resource);
-        if (SEMI_DIST_JS_RE.test(compatiblePath)) {
+        if (SEMI_DIST_JS_RE.test(module.resource)) {
             module.loaders ||= [];
             module.loaders.push({
                 loader: loaderPath('semi-source-suffix-loader'),
             });
         }
-        if (SEMI_DIST_SCSS_RE.test(compatiblePath)) {
+        if (SEMI_DIST_SCSS_RE.test(module.resource)) {
             if (!this.#hasSemiScssLoader(module.loaders)) {
                 const scssLoader = {
                     loader: loaderPath('semi-scss-loader'),
@@ -73,8 +70,7 @@ export default class SemiWebpackPlugin {
     }
 
     #customPrefix(module: any, prefix: string) {
-        const compatiblePath = transformPath(module.resource);
-        if (/@fibrae\/semi-[^/]+\/.+env\.js$/.test(compatiblePath)) {
+        if (/@fibrae[\\/]+semi-[^\\/]+[\\/]+.+env\.js$/.test(module.resource)) {
             module.loaders ||= [];
             module.loaders.push({
                 loader: loaderPath('semi-prefix-loader'),

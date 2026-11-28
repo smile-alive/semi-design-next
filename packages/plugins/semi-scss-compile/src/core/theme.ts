@@ -109,7 +109,7 @@ export function resolveFoundationFromNode(subpath: string, fromDir: string | und
         if (file) {
             return file;
         }
-        for (const uiPackage of ['semi-ui-react', 'semi-ui-vue']) {
+        for (const uiPackage of ['semi-ui-react', 'semi-ui-vue', 'semi-ui-solid', 'semi-ui-svelte']) {
             const semiUi = resolveFrom(dir, `@fibrae/${uiPackage}/package.json`);
             const uiFile = semiUi && resolveFrom(path.dirname(semiUi), request);
             if (uiFile) {
