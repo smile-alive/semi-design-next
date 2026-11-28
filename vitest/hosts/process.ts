@@ -1,14 +1,16 @@
 // Child processes of the host runner (run.ts). Each command leads its own process group so a dev server's workers die
 // with it; killAll ends every group still alive when the runner exits.
 import assert from 'node:assert';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import { promisify } from 'node:util';
 import type { ServerStep } from './types.ts';
 
 const COMMAND_TIMEOUT = 15 * 60_000;
 const READY_TIMEOUT = 5 * 60_000;
 const PROBE_TIMEOUT = 30_000;
+const PORT_ATTEMPTS = 3;
 
 const groups = new Set<number>();
 
@@ -84,10 +86,41 @@ function freePort() {
     });
 }
 
+// Process group ids of the processes listening on the port. shortcut: lsof lists only this user's processes, so another
+// user's server on the port goes unnoticed; run as root if that ever happens
+async function listenerGroups(port: number) {
+    try {
+        const { stdout } = await promisify(execFile)('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fg']);
+        return new Set(
+            stdout
+                .split('\n')
+                .filter((field) => field.startsWith('g'))
+                .map((field) => Number(field.slice(1)))
+        );
+    } catch (error) {
+        // lsof exits with 1 and prints nothing when no process matches
+        if ((error as { code?: unknown; stdout?: string }).code === 1 && (error as { stdout?: string }).stdout === '') {
+            return new Set<number>();
+        }
+        throw error;
+    }
+}
+
 // Starts a server on a free port and resolves once it answers the step's first page; throws, with the server stopped,
 // if it exits or never gets ready
 export async function serve(step: ServerStep, cwd: string, env: NodeJS.ProcessEnv, log: string) {
-    const port = await freePort();
+    for (let attempt = 0; attempt < PORT_ATTEMPTS; attempt++) {
+        const served = await serveOn(await freePort(), step, cwd, env, log);
+        if (served) {
+            return served;
+        }
+    }
+    throw new Error(`another process took the free port ${PORT_ATTEMPTS} times`);
+}
+
+// Resolves undefined when another process listens on the port too: it took the port between freePort releasing it and
+// the server binding it, and its answers (a 404, a 403) would pass for the server's
+async function serveOn(port: number, step: ServerStep, cwd: string, env: NodeJS.ProcessEnv, log: string) {
     const baseUrl = `http://localhost:${port}`;
     const server = start(
         step.command.map((part) => part.replaceAll('{port}', String(port))),
@@ -98,18 +131,26 @@ export async function serve(step: ServerStep, cwd: string, env: NodeJS.ProcessEn
     let exit: number | null | undefined;
     void server.exited.then((code) => (exit = code));
     const deadline = Date.now() + READY_TIMEOUT;
-    // Readiness is any response on the first real page except 503, which is how a dev server says it is still
-    // compiling; a 500 is a real answer and goes on to the page checks. Dev servers compile the page on this request
     while (true) {
-        let ready = false;
-        try {
-            const response = await fetch(`${baseUrl}${step.pages[0]?.path ?? '/'}`, { signal: AbortSignal.timeout(PROBE_TIMEOUT) });
-            await response.body?.cancel();
-            ready = response.status !== 503;
-        } catch {
-            // not listening yet
+        const owners = await listenerGroups(port);
+        if ([...owners].some((owner) => owner !== server.pid)) {
+            fs.appendFileSync(log, `\n[test:hosts] another process also listens on port ${port}; restarting on another port\n`);
+            await stop(server);
+            return undefined;
         }
-        // A strict-port server that lost the port exits; do not take the stranger that answered for it
+        // Readiness is any response on the first real page, once the server's own group listens there, except 503,
+        // which is how a dev server says it is still compiling; a 500 is a real answer and goes on to the page checks.
+        // Dev servers compile the page on this request
+        let ready = false;
+        if (owners.has(server.pid)) {
+            try {
+                const response = await fetch(`${baseUrl}${step.pages[0]?.path ?? '/'}`, { signal: AbortSignal.timeout(PROBE_TIMEOUT) });
+                await response.body?.cancel();
+                ready = response.status !== 503;
+            } catch {
+                // not answering yet
+            }
+        }
         if (ready && exit === undefined) {
             return { baseUrl, close: () => stop(server) };
         }
