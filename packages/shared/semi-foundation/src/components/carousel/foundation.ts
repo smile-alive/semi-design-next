@@ -83,6 +83,14 @@ export default class CarouselFoundation<P extends CarouselBaseProps = CarouselBa
         }
     }
 
+    #switchTo(targetIndex: number, isReverse: boolean) {
+        this.setState({ isReverse });
+        this.#notifyChange(targetIndex);
+        if (!this.getIsControlledComponent()) {
+            this.handleNewActiveIndex(targetIndex);
+        }
+    }
+
     #play(interval: number) {
         clearInterval(this.#interval);
         this.#interval = setInterval(() => {
@@ -232,34 +240,19 @@ export default class CarouselFoundation<P extends CarouselBaseProps = CarouselBa
 
     // unlike next/prev (called by the timer, which re-arm it), a jump keeps the running timer's schedule
     goTo = (activeIndex: number) => {
-        const stateActiveIndex = this.#getActiveIndex();
         const targetIndex = this.getValidIndex(activeIndex);
-        this.setState({ isReverse: stateActiveIndex > targetIndex });
-        this.#notifyChange(targetIndex);
-        if (!this.getIsControlledComponent()) {
-            this.handleNewActiveIndex(targetIndex);
-        }
+        this.#switchTo(targetIndex, this.#getActiveIndex() > targetIndex);
     };
 
     next = () => {
         this.#unregisterInterval();
-        const targetIndex = this.getValidIndex(this.#getActiveIndex() + 1);
-        this.setState({ isReverse: false });
-        this.#notifyChange(targetIndex);
-        if (!this.getIsControlledComponent()) {
-            this.handleNewActiveIndex(targetIndex);
-        }
+        this.#switchTo(this.getValidIndex(this.#getActiveIndex() + 1), false);
         this.#restartAfterManualSwitch();
     };
 
     prev = () => {
         this.#unregisterInterval();
-        const targetIndex = this.getValidIndex(this.#getActiveIndex() - 1);
-        this.setState({ isReverse: true });
-        this.#notifyChange(targetIndex);
-        if (!this.getIsControlledComponent()) {
-            this.handleNewActiveIndex(targetIndex);
-        }
+        this.#switchTo(this.getValidIndex(this.#getActiveIndex() - 1), true);
         this.#restartAfterManualSwitch();
     };
 
@@ -321,11 +314,7 @@ export default class CarouselFoundation<P extends CarouselBaseProps = CarouselBa
     };
 
     onIndicatorChange = (activeIndex: number) => {
-        this.setState({ isReverse: this.#getActiveIndex() > activeIndex });
-        this.#notifyChange(activeIndex);
-        if (!this.getIsControlledComponent()) {
-            this.handleNewActiveIndex(activeIndex);
-        }
+        this.#switchTo(activeIndex, this.#getActiveIndex() > activeIndex);
     };
 
     override handlePropsChange(prev: Partial<P>) {

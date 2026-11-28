@@ -30,6 +30,28 @@ interface Point {
     y: number;
 }
 
+/** Start and end of the box along one axis */
+type Span = [number, number];
+
+/** -1 for the `negative` letter of a CornerDir, 1 for `positive`, 0 for 'm' */
+const axisSign = (letter: string, negative: string, positive: string) => (letter === negative ? -1 : letter === positive ? 1 : 0);
+
+const boxSpan = (center: number, length: number): Span => [center - length / 2, center + length / 2];
+
+// The helpers below work along one axis of a resize: sign -1 keeps the end edge in place, 1 the start edge, 0 the center
+
+/** Longest the box may grow to before its moving edge, or for 0 either edge, leaves the container */
+const axisRoom = (sign: number, [start, end]: Span, center: number, size: number) => (sign < 0 ? end : sign > 0 ? size - start : 2 * Math.min(center, size - center));
+
+/** Where the box's edges lie once it grows to `length` */
+const axisRange = (sign: number, [start, end]: Span, center: number, length: number): Span => (sign < 0 ? [end - length, end] : sign > 0 ? [start, start + length] : boxSpan(center, length));
+
+/** Distance from the kept edge of `range` to the pointer clamped into it; only for a nonzero sign */
+const dragLength = (sign: number, pointer: number, range: Span) => (sign < 0 ? range[1] - clamp(pointer, ...range) : clamp(pointer, ...range) - range[0]);
+
+/** Center of a box of `length` that keeps the edge of `range` the sign names */
+const anchoredCenter = (sign: number, range: Span, center: number, length: number) => (sign < 0 ? range[1] - length / 2 : sign > 0 ? range[0] + length / 2 : center);
+
 export interface NaturalImage {
     originalWidth: number;
     originalHeight: number;
@@ -64,7 +86,6 @@ export interface CropperState {
 export default class CropperFoundation extends BaseFoundation<CropperAdapter<CropperFoundationProps>, CropperFoundationProps, CropperState> {
     #naturalImage = {} as NaturalImage;
     #containerData = {} as ContainerData;
-    #resizeDir: CornerDir | '' = '';
     #cropperBoxMoveStart: Point = null;
     #imgMoveStart: Point = null;
     #moveRange: {
@@ -73,12 +94,10 @@ export default class CropperFoundation extends BaseFoundation<CropperAdapter<Cro
         yMax: number;
         yMin: number;
     };
-    #resizeVector = {
-        paramX: 0,
-        paramY: 0,
-    };
-    #rangeX: [number, number] = null;
-    #rangeY: [number, number] = null;
+    // the dragged handle as -1/0/+1 per axis (-1 drags the left or top edge, 0 leaves that axis centered); null while no resize runs
+    #resizeVector: Point = null;
+    #rangeX: Span = null;
+    #rangeY: Span = null;
     #previewImg: HTMLImageElement = null;
     #previewContainer: HTMLElement = null;
     #previewContainerInitSize: {
@@ -351,124 +370,17 @@ export default class CropperFoundation extends BaseFoundation<CropperAdapter<Cro
         this.#previewContainer = null;
     }
 
-    #getResizeVector(dir: CornerDir) {
-        let paramX = 0,
-            paramY = 0;
-        switch (dir) {
-            case 'tl':
-                paramX = -1;
-                paramY = -1;
-                break;
-            case 'tm':
-                paramY = -1;
-                break;
-            case 'tr':
-                paramX = 1;
-                paramY = -1;
-                break;
-            case 'ml':
-                paramX = -1;
-                break;
-            case 'mr':
-                paramX = 1;
-                break;
-            case 'bl':
-                paramX = -1;
-                paramY = 1;
-                break;
-            case 'bm':
-                paramY = 1;
-                break;
-            case 'br':
-                paramX = 1;
-                paramY = 1;
-                break;
-            default:
-                break;
-        }
-        return {
-            paramX,
-            paramY,
-        };
-    }
-
     #computeAspectResizeRange() {
         const { cropperBox } = this.getStates();
         const { aspectRatio } = this.getProps();
         const { width: containerWidth, height: containerHeight } = this.#containerData;
-        let height: number, width: number;
-        const xMin = cropperBox.centerPoint.x - cropperBox.width / 2;
-        const xMax = cropperBox.centerPoint.x + cropperBox.width / 2;
-        const yMin = cropperBox.centerPoint.y - cropperBox.height / 2;
-        const yMax = cropperBox.centerPoint.y + cropperBox.height / 2;
-        switch (this.#resizeDir) {
-            case 'tl':
-                height = yMax;
-                width = xMax;
-                [width, height] = fitAspect(width, height, aspectRatio);
-                this.#rangeX = [xMax - width, xMax];
-                this.#rangeY = [yMax - height, yMax];
-                break;
-            case 'tm':
-                height = yMax;
-                const leftHalfWidth = cropperBox.centerPoint.x;
-                const rightHalfWidth = containerWidth - cropperBox.centerPoint.x;
-                width = 2 * (leftHalfWidth < rightHalfWidth ? leftHalfWidth : rightHalfWidth);
-                [width, height] = fitAspect(width, height, aspectRatio);
-                this.#rangeX = [cropperBox.centerPoint.x - width / 2, cropperBox.centerPoint.x + width / 2];
-                this.#rangeY = [yMax - height, yMax];
-                break;
-            case 'tr':
-                height = yMax;
-                width = containerWidth - xMin;
-                [width, height] = fitAspect(width, height, aspectRatio);
-                this.#rangeX = [xMin, xMin + width];
-                this.#rangeY = [yMax - height, yMax];
-                break;
-            case 'ml':
-                width = xMax;
-                const topHalfHeight = cropperBox.centerPoint.y;
-                const bottomHalfHeight = containerHeight - cropperBox.centerPoint.y;
-                height = 2 * (topHalfHeight < bottomHalfHeight ? topHalfHeight : bottomHalfHeight);
-                [width, height] = fitAspect(width, height, aspectRatio);
-                this.#rangeX = [xMax - width, xMax];
-                this.#rangeY = [cropperBox.centerPoint.y - height / 2, cropperBox.centerPoint.y + height / 2];
-                break;
-            case 'mr':
-                width = containerWidth - xMin;
-                const topHalfHeight2 = cropperBox.centerPoint.y;
-                const bottomHalfHeight2 = containerHeight - cropperBox.centerPoint.y;
-                height = 2 * (topHalfHeight2 < bottomHalfHeight2 ? topHalfHeight2 : bottomHalfHeight2);
-                [width, height] = fitAspect(width, height, aspectRatio);
-                this.#rangeX = [xMin, xMin + width];
-                this.#rangeY = [cropperBox.centerPoint.y - height / 2, cropperBox.centerPoint.y + height / 2];
-                break;
-            case 'bl':
-                height = containerHeight - yMin;
-                width = xMax;
-                [width, height] = fitAspect(width, height, aspectRatio);
-                this.#rangeX = [xMax - width, xMax];
-                this.#rangeY = [yMin, yMin + height];
-                break;
-            case 'bm':
-                height = containerHeight - yMin;
-                const leftHalfWidth2 = cropperBox.centerPoint.x;
-                const rightHalfWidth2 = containerWidth - cropperBox.centerPoint.x;
-                width = 2 * (leftHalfWidth2 < rightHalfWidth2 ? leftHalfWidth2 : rightHalfWidth2);
-                [width, height] = fitAspect(width, height, aspectRatio);
-                this.#rangeX = [cropperBox.centerPoint.x - width / 2, cropperBox.centerPoint.x + width / 2];
-                this.#rangeY = [yMin, yMin + height];
-                break;
-            case 'br':
-                height = containerHeight - yMin;
-                width = containerWidth - xMin;
-                [width, height] = fitAspect(width, height, aspectRatio);
-                this.#rangeX = [xMin, xMin + width];
-                this.#rangeY = [yMin, yMin + height];
-                break;
-            default:
-                break;
-        }
+        const { x, y } = this.#resizeVector;
+        const { centerPoint } = cropperBox;
+        const spanX = boxSpan(centerPoint.x, cropperBox.width);
+        const spanY = boxSpan(centerPoint.y, cropperBox.height);
+        const [width, height] = fitAspect(axisRoom(x, spanX, centerPoint.x, containerWidth), axisRoom(y, spanY, centerPoint.y, containerHeight), aspectRatio);
+        this.#rangeX = axisRange(x, spanX, centerPoint.x, width);
+        this.#rangeY = axisRange(y, spanY, centerPoint.y, height);
     }
 
     // The crop box lives in the container's padding box; a root border shifts its viewport coordinates, so pointer
@@ -488,114 +400,29 @@ export default class CropperFoundation extends BaseFoundation<CropperAdapter<Cro
     #resizeCornerWithAspect = (point: Point) => {
         const { cropperBox } = this.getStates();
         const { aspectRatio } = this.getProps();
-        const newCropperBoxPos = {
-            width: cropperBox.width,
-            height: cropperBox.height,
-            centerPoint: { ...cropperBox.centerPoint },
-        };
-        let offsetX: number, offsetY: number;
-        if (['ml', 'mr'].includes(this.#resizeDir)) {
-            offsetX = clamp(point.x, ...this.#rangeX);
-        } else {
-            offsetY = clamp(point.y, ...this.#rangeY);
-        }
+        const { x, y } = this.#resizeVector;
+        // a handle on a horizontal edge (or a corner) drives the height, a side handle the width
+        const drivenHeight = y ? dragLength(y, point.y, this.#rangeY) : dragLength(x, point.x, this.#rangeX) / aspectRatio;
+        const collapsed = drivenHeight === 0;
         // both sides stay at least MIN_BOX_SIZE, as on the keyboard path
-        const minHeight = Math.max(MIN_BOX_SIZE, MIN_BOX_SIZE / aspectRatio);
-        let collapsed = false;
-        const driveHeight = (height: number) => {
-            collapsed = height === 0;
-            newCropperBoxPos.height = Math.max(height, minHeight);
-            newCropperBoxPos.width = newCropperBoxPos.height * aspectRatio;
-        };
-        const driveWidth = (width: number) => {
-            collapsed = width === 0;
-            newCropperBoxPos.height = Math.max(width / aspectRatio, minHeight);
-            newCropperBoxPos.width = newCropperBoxPos.height * aspectRatio;
-        };
-        switch (this.#resizeDir) {
-            case 'tl':
-                driveHeight(this.#rangeY[1] - offsetY);
-                newCropperBoxPos.centerPoint = {
-                    x: this.#rangeX[1] - newCropperBoxPos.width / 2,
-                    y: this.#rangeY[1] - newCropperBoxPos.height / 2,
-                };
-                break;
-            case 'tm':
-                driveHeight(this.#rangeY[1] - offsetY);
-                newCropperBoxPos.centerPoint = {
-                    x: cropperBox.centerPoint.x,
-                    y: this.#rangeY[1] - newCropperBoxPos.height / 2,
-                };
-                break;
-            case 'tr':
-                driveHeight(this.#rangeY[1] - offsetY);
-                newCropperBoxPos.centerPoint = {
-                    x: this.#rangeX[0] + newCropperBoxPos.width / 2,
-                    y: this.#rangeY[1] - newCropperBoxPos.height / 2,
-                };
-                break;
-            case 'ml':
-                driveWidth(this.#rangeX[1] - offsetX);
-                newCropperBoxPos.centerPoint = {
-                    x: this.#rangeX[1] - newCropperBoxPos.width / 2,
-                    y: cropperBox.centerPoint.y,
-                };
-                break;
-            case 'mr':
-                driveWidth(offsetX - this.#rangeX[0]);
-                newCropperBoxPos.centerPoint = {
-                    x: this.#rangeX[0] + newCropperBoxPos.width / 2,
-                    y: cropperBox.centerPoint.y,
-                };
-                break;
-            case 'bl':
-                driveHeight(offsetY - this.#rangeY[0]);
-                newCropperBoxPos.centerPoint = {
-                    x: this.#rangeX[1] - newCropperBoxPos.width / 2,
-                    y: this.#rangeY[0] + newCropperBoxPos.height / 2,
-                };
-                break;
-            case 'bm':
-                driveHeight(offsetY - this.#rangeY[0]);
-                newCropperBoxPos.centerPoint = {
-                    x: cropperBox.centerPoint.x,
-                    y: this.#rangeY[0] + newCropperBoxPos.height / 2,
-                };
-                break;
-            case 'br':
-                driveHeight(offsetY - this.#rangeY[0]);
-                newCropperBoxPos.centerPoint = {
-                    x: this.#rangeX[0] + newCropperBoxPos.width / 2,
-                    y: this.#rangeY[0] + newCropperBoxPos.height / 2,
-                };
-                break;
-            default:
-                break;
-        }
+        const height = Math.max(drivenHeight, MIN_BOX_SIZE, MIN_BOX_SIZE / aspectRatio);
+        const width = height * aspectRatio;
         this.#setLayout({
-            cropperBox: newCropperBoxPos,
+            cropperBox: {
+                width,
+                height,
+                centerPoint: {
+                    x: anchoredCenter(x, this.#rangeX, cropperBox.centerPoint.x, width),
+                    y: anchoredCenter(y, this.#rangeY, cropperBox.centerPoint.y, height),
+                },
+            },
         });
         // after the state write: the new range is measured from the box just reached
         if (collapsed) {
-            this.#changeDir();
+            this.#resizeVector = { x: -x, y: -y };
             this.#computeAspectResizeRange();
         }
     };
-
-    #changeDir() {
-        let dir: string = this.#resizeDir;
-        if (dir.includes('t')) {
-            dir = dir.replace('t', 'b');
-        } else if (dir.includes('b')) {
-            dir = dir.replace('b', 't');
-        }
-        if (dir.includes('l')) {
-            dir = dir.replace('l', 'r');
-        } else if (dir.includes('r')) {
-            dir = dir.replace('r', 'l');
-        }
-        this.#resizeDir = dir as CornerDir;
-    }
 
     #resizeCornerFree = (point: Point) => {
         const { cropperBox } = this.getStates();
@@ -609,24 +436,24 @@ export default class CropperFoundation extends BaseFoundation<CropperAdapter<Cro
                 y: cropperBox.centerPoint.y,
             },
         };
-        const { paramX, paramY } = this.#resizeVector;
-        if (paramX) {
-            const fixed = cropperBox.centerPoint.x - (paramX * cropperBox.width) / 2;
-            const raw = cropperBox.width + paramX * (offsetX - (fixed + paramX * cropperBox.width));
+        const { x, y } = this.#resizeVector;
+        if (x) {
+            const fixed = cropperBox.centerPoint.x - (x * cropperBox.width) / 2;
+            const raw = cropperBox.width + x * (offsetX - (fixed + x * cropperBox.width));
             if (raw < 0) {
-                this.#resizeVector.paramX = -paramX;
+                this.#resizeVector.x = -x;
             }
             newCropperBoxPos.width = Math.max(Math.abs(raw), MIN_BOX_SIZE);
-            newCropperBoxPos.centerPoint.x = fixed + (this.#resizeVector.paramX * newCropperBoxPos.width) / 2;
+            newCropperBoxPos.centerPoint.x = fixed + (this.#resizeVector.x * newCropperBoxPos.width) / 2;
         }
-        if (paramY) {
-            const fixed = cropperBox.centerPoint.y - (paramY * cropperBox.height) / 2;
-            const raw = cropperBox.height + paramY * (offsetY - (fixed + paramY * cropperBox.height));
+        if (y) {
+            const fixed = cropperBox.centerPoint.y - (y * cropperBox.height) / 2;
+            const raw = cropperBox.height + y * (offsetY - (fixed + y * cropperBox.height));
             if (raw < 0) {
-                this.#resizeVector.paramY = -paramY;
+                this.#resizeVector.y = -y;
             }
             newCropperBoxPos.height = Math.max(Math.abs(raw), MIN_BOX_SIZE);
-            newCropperBoxPos.centerPoint.y = fixed + (this.#resizeVector.paramY * newCropperBoxPos.height) / 2;
+            newCropperBoxPos.centerPoint.y = fixed + (this.#resizeVector.y * newCropperBoxPos.height) / 2;
         }
 
         this.#setLayout({
@@ -649,8 +476,7 @@ export default class CropperFoundation extends BaseFoundation<CropperAdapter<Cro
     }
 
     #startCornerResize(dir: CornerDir) {
-        this.#resizeDir = dir;
-        this.#resizeVector = this.#getResizeVector(dir);
+        this.#resizeVector = { x: axisSign(dir[1], 'l', 'r'), y: axisSign(dir[0], 't', 'b') };
         const { aspectRatio } = this.getProps();
         if (aspectRatio) {
             this.#computeAspectResizeRange();
@@ -697,7 +523,7 @@ export default class CropperFoundation extends BaseFoundation<CropperAdapter<Cro
     }
 
     handleCornerPointerMove = (e: Pick<PointerEvent, 'clientX' | 'clientY' | 'preventDefault'>) => {
-        if (!this.#resizeDir) {
+        if (!this.#resizeVector) {
             return;
         }
         e.preventDefault();
@@ -711,8 +537,7 @@ export default class CropperFoundation extends BaseFoundation<CropperAdapter<Cro
 
     /** Follows pointerup and pointercancel; also fires when the corner leaves the page mid-drag */
     handleCornerLostPointerCapture = () => {
-        this.#resizeDir = '';
-        this.#resizeVector = { paramX: 0, paramY: 0 };
+        this.#resizeVector = null;
     };
 
     handleCropperBoxPointerMove = ({ clientX, clientY }: Pick<PointerEvent, 'clientX' | 'clientY'>) => {

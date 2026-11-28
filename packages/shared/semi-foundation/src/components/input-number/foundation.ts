@@ -104,7 +104,7 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
     }
 
     #commitStep(v = '', event: unknown = null, updateCb: () => void = null) {
-        const parsed = this.doParse(v, false);
+        const parsed = this.doParse(v);
         const isValidNumber = !isNaN(parsed);
 
         // before the state write: notifyNumberChange compares with the number shown so far
@@ -194,7 +194,7 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
      * The text a step shows: a focused input is being edited, so it shows the plain number, not the currency format.
      */
     #formatStep(num: number) {
-        return this.doFormat(num, true, this.isCurrency() && !this.getState('focusing'));
+        return this.doFormat(num, { forDisplay: this.isCurrency() && !this.getState('focusing') });
     }
 
     #getInitialPropValue() {
@@ -215,11 +215,11 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
         // format first so parser/formatter pairs like percentage (1 -> 100) work on mount; currency keeps the value
         // as is because parseInternationalCurrency expects locale-formatted strings
         const valueStr = this.isCurrency() ? propsValue : typeof propsValue === 'number' ? this.doFormat(propsValue) : toString(propsValue);
-        const parsedNum = this.doParse(valueStr, false, true);
+        const parsedNum = this.doParse(valueStr, { adjustPrec: true });
         if (Number.isNaN(parsedNum)) {
             return { value: '', number: null };
         }
-        return { value: this.doFormat(parsedNum, true, true), number: parsedNum };
+        return { value: this.doFormat(parsedNum, { forDisplay: true }), number: parsedNum };
     }
 
     #getPrecLen(num: string | number) {
@@ -283,7 +283,7 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
      */
     #reportedText(shown: string, number: number | null) {
         if (this.#isScientificNotation() && !this.isCurrency() && typeof number === 'number' && !isNaN(number)) {
-            return this.doFormat(number, true, false);
+            return this.doFormat(number);
         }
         return shown;
     }
@@ -412,13 +412,13 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
     }
 
     /** `forDisplay` formats for the unfocused input: currency format and scientific notation apply only then */
-    protected doFormat(value: string | number = 0, needAdjustPrec = true, forDisplay = false): string {
+    protected doFormat(value: string | number = 0, { adjustPrec = true, forDisplay = false } = {}): string {
         const { formatter } = this.getProps();
         let str;
 
         if (this.isCurrency() && forDisplay) {
             str = this.formatCurrency(value);
-        } else if (needAdjustPrec) {
+        } else if (adjustPrec) {
             str = this.#adjustPrec(value);
         } else {
             str = toString(value);
@@ -458,16 +458,16 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
         return parseFloat(cleaned);
     }
 
-    protected doParse(value: string | number, needCheckPrec = true, needAdjustPrec = false, needAdjustMaxMin = false) {
+    protected doParse(value: string | number, { checkPrec = false, adjustPrec = false, clampToRange = false } = {}) {
         if (this.isCurrency() && typeof value === 'string') {
             value = this.parseInternationalCurrency(value);
         }
 
         if (typeof value === 'number') {
-            if (needAdjustMaxMin) {
+            if (clampToRange) {
                 value = this.clamp(value);
             }
-            if (needAdjustPrec) {
+            if (adjustPrec) {
                 value = this.#adjustPrec(value);
             }
             return Number(value);
@@ -484,17 +484,17 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
         if (typeof value === 'string' && SCIENTIFIC_NOTATION.test(value.trim())) {
             const scientificNum = parseFloat(value.trim());
             if (!isNaN(scientificNum)) {
-                if (needAdjustMaxMin) {
+                if (clampToRange) {
                     return this.clamp(scientificNum);
                 }
-                if (needAdjustPrec) {
+                if (adjustPrec) {
                     return Number(this.#adjustPrec(scientificNum));
                 }
                 return scientificNum;
             }
         }
 
-        if (needCheckPrec && typeof value === 'string') {
+        if (checkPrec && typeof value === 'string') {
             const zeroIsValid = !value.includes('.') || value === '0' || value.lastIndexOf('0') < value.length - 1;
             const dotIsValid = value.lastIndexOf('.') < value.length - 1 && value.split('.').length < 3;
 
@@ -503,12 +503,12 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
             }
         }
 
-        if (needAdjustPrec) {
+        if (adjustPrec) {
             value = this.#adjustPrec(value);
         }
 
         if (typeof value === 'string' && value.length) {
-            return needAdjustMaxMin ? this.clamp(Number(value)) : Number(value);
+            return clampToRange ? this.clamp(Number(value)) : Number(value);
         }
 
         return NaN;
@@ -588,9 +588,9 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
                 if (SCIENTIFIC_NOTATION.test(strVal.trim())) {
                     // the exponent form keeps only `threshold` digits, the stored number keeps them all
                     const number = this.getState('number');
-                    const parsedNum = typeof number === 'number' ? number : this.doParse(strVal, false, false, false);
+                    const parsedNum = typeof number === 'number' ? number : this.doParse(strVal);
                     if (!Number.isNaN(parsedNum)) {
-                        const fullNumberStr = this.doFormat(parsedNum, true, false);
+                        const fullNumberStr = this.doFormat(parsedNum);
                         this.setState({ value: fullNumberStr });
                     }
                 }
@@ -604,8 +604,8 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
 
     handleInputChange = (value: string, event: unknown) => {
         this.#lastChangeWasStep = false;
-        const parsedNum = this.doParse(value, true, true, true);
-        const toNum = this.doParse(value, false, false, false);
+        const parsedNum = this.doParse(value, { checkPrec: true, adjustPrec: true, clampToRange: true });
+        const toNum = this.doParse(value);
         const valueAfterParser = this.afterParser(value);
         this.#recordCaret();
 
@@ -618,10 +618,10 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
             }
         } else if (this.isValidNumber(toNum) && this.isValidNumber(parsedNum)) {
             notifyVal = toNum;
-            formattedNum = this.doFormat(toNum, false);
+            formattedNum = this.doFormat(toNum, { adjustPrec: false });
         } else {
             if (typeof toNum === 'number' && !isNaN(toNum)) {
-                formattedNum = this.doFormat(toNum, false);
+                formattedNum = this.doFormat(toNum, { adjustPrec: false });
                 const dotIndex = valueAfterParser.lastIndexOf('.');
                 const lengthAfterDot = valueAfterParser.length - 1 - dotIndex;
                 const precLength = this.#getPrecLen(toNum);
@@ -635,7 +635,7 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
                 }
                 num = toNum;
             } else {
-                formattedNum = this.doFormat(valueAfterParser, false);
+                formattedNum = this.doFormat(valueAfterParser, { adjustPrec: false });
             }
 
             notifyVal = this.isControlled() ? formattedNum : valueAfterParser;
@@ -647,7 +647,7 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
             this.setState({ number: num });
         }
 
-        this.setState({ value: this.isControlled() && !this.isCurrency() ? formattedNum : this.doFormat(valueAfterParser, false) }, () => {
+        this.setState({ value: this.isControlled() && !this.isCurrency() ? formattedNum : this.doFormat(valueAfterParser, { adjustPrec: false }) }, () => {
             this.#restoreCaret();
         });
     };
@@ -687,7 +687,7 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
         let currentNumber = this.getState('number');
 
         if (currentNumber != null || (currentValue != null && currentValue !== '')) {
-            const parsedNum = this.doParse(currentValue, false, true, true);
+            const parsedNum = this.doParse(currentValue, { adjustPrec: true, clampToRange: true });
 
             let numHasChanged = false;
             let strHasChanged = false;
@@ -725,7 +725,7 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
                 }
             }
 
-            const currentFormattedNum = this.doFormat(currentNumber, true, true);
+            const currentFormattedNum = this.doFormat(currentNumber, { forDisplay: true });
 
             if (currentFormattedNum !== currentValue) {
                 willSetVal = currentFormattedNum;
@@ -808,24 +808,24 @@ export default class InputNumberFoundation<P extends InputNumberBaseProps = Inpu
             states = { value: '', number: null };
         } else {
             const valueStr = typeof value === 'number' ? this.doFormat(value) : value;
-            const parsedNum = this.doParse(valueStr, false, true);
-            const toNum = typeof value === 'number' ? value : this.doParse(valueStr, false, false, false);
+            const parsedNum = this.doParse(valueStr, { adjustPrec: true });
+            const toNum = typeof value === 'number' ? value : this.doParse(valueStr);
 
             if (this.getState('focusing')) {
                 const limitedNum = this.clamp(parsedNum);
                 if (!Number.isNaN(limitedNum) && limitedNum !== this.getState('number')) {
                     states = { number: limitedNum };
                     if (this.#lastChangeWasStep) {
-                        states.value = this.doFormat(limitedNum, true);
+                        states.value = this.doFormat(limitedNum);
                     }
                     callback = () => this.#restoreCaret();
                 } else if (!Number.isNaN(toNum)) {
-                    states = { value: this.doFormat(toNum, false) };
+                    states = { value: this.doFormat(toNum, { adjustPrec: false }) };
                 } else {
                     states = { value: valueStr };
                 }
             } else if (!Number.isNaN(parsedNum)) {
-                states = { number: parsedNum, value: this.doFormat(parsedNum, true, true) };
+                states = { number: parsedNum, value: this.doFormat(parsedNum, { forDisplay: true }) };
             } else {
                 states = { number: null, value: '' };
             }

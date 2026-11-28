@@ -339,8 +339,7 @@ export default class CascaderFoundation<E = unknown, LE = unknown> extends BaseF
         } else if ([...loadingKeys, ...loadedKeys].some(isLoading)) {
             // async loading updates treeData: keep the selection and merge, since overwriting the 'not-exist-*'
             // entities would empty selectionContent when a dropdown item is clicked
-            updateStates.keyEntities = { ...keyEntityState, ...keyEntities };
-            return { updateStates, keyEntities };
+            keyEntities = { ...keyEntityState, ...keyEntities };
         } else {
             updateStates = CascaderFoundation.#clearedSelection(filterable, multiple);
         }
@@ -699,30 +698,30 @@ export default class CascaderFoundation<E = unknown, LE = unknown> extends BaseF
             if (clickToSelect || (isLeaf && enableLeafClick)) {
                 this.onItemCheckboxClick(item);
             }
-        } else {
-            this.adapter.notifySelect(data.value);
-            if (hasChanged) {
-                this.#notifySingleChange(item);
-                this.#notifyIfLoadData(item);
-                if (this.isControlledComponent()) {
-                    this.setState({ activeKeys: new Set(activeKeys) });
-                    if (isLeaf || (!filterLeafOnly && isSearching)) {
-                        this.#closeAfterPick(e);
-                    }
-                    return;
-                }
-
-                this.setState({
-                    activeKeys: new Set(activeKeys),
-                    selectedKeys: new Set(selectedKey),
-                });
-
-                if (isLeaf || (!filterLeafOnly && isSearching)) {
-                    this.#closeAfterPick(e, key);
-                }
-            } else {
+            return;
+        }
+        this.adapter.notifySelect(data.value);
+        if (!hasChanged) {
+            this.#closeAfterPick(e);
+            return;
+        }
+        this.#notifySingleChange(item);
+        this.#notifyIfLoadData(item);
+        const closes = isLeaf || (!filterLeafOnly && isSearching);
+        if (this.isControlledComponent()) {
+            // the closed input text follows the value the owner writes back (#handleValueChange)
+            this.setState({ activeKeys: new Set(activeKeys) });
+            if (closes) {
                 this.#closeAfterPick(e);
             }
+            return;
+        }
+        this.setState({
+            activeKeys: new Set(activeKeys),
+            selectedKeys: new Set(selectedKey),
+        });
+        if (closes) {
+            this.#closeAfterPick(e, key);
         }
     }
 
@@ -1248,8 +1247,7 @@ export default class CascaderFoundation<E = unknown, LE = unknown> extends BaseF
     };
 
     handleItemClick = (e: E, item: BasicEntity | BasicData) => {
-        const isDisabled = this.#isDisabled();
-        if (isDisabled) {
+        if (this.#isDisabled() || this.#isOptionDisabled(item)) {
             return;
         }
         this.#cancelHoverGrace();

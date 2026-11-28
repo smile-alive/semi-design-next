@@ -5,7 +5,7 @@ import type { JSONModel } from '../model/json-model';
 import { formatJson, getFoldingRanges, doValidate, parseJsonAst } from '../service/json-service';
 
 export class JsonWorker {
-    #model: JSONModel | null = null;
+    #model: JSONModel;
 
     constructor(value: string) {
         this.#model = createModel(value);
@@ -16,35 +16,31 @@ export class JsonWorker {
     }
 
     format(options: FormattingOptions) {
-        if (!this.#model) throw new Error('Model not initialized');
         return formatJson(this.#model, options);
     }
 
     foldRange() {
-        if (!this.#model) throw new Error('Model not initialized');
         return getFoldingRanges(this.#model);
     }
 
     validate() {
-        if (!this.#model) throw new Error('Model not initialized');
         return doValidate(this.#model);
     }
 
     updateModel(op: IModelContentChangeEvent | IModelContentChangeEvent[]) {
-        this.#model?.applyOperation(op);
+        this.#model.applyOperation(op);
         return op;
     }
 
     undo() {
-        this.#model?.undo();
+        this.#model.undo();
     }
 
     redo() {
-        this.#model?.redo();
+        this.#model.redo();
     }
 
     parse() {
-        if (!this.#model) throw new Error('Model not initialized');
         return parseJsonAst(this.#model);
     }
 }

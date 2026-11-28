@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { useVirtualizer, type Rect } from '@tanstack/react-virtual';
+import { resolveSmartAlign } from '@fibrae/semi-foundation/utils/smart-align';
 import useDidUpdate from '../hooks/use-did-update';
 import useMergedRef from '../hooks/use-merged-ref';
 
@@ -135,14 +136,19 @@ export default function VirtualList<T>({ ref, outerRef, height, width = '100%', 
             scrollTo: (offset) => request(() => virtualizer.scrollToOffset(offset)),
             scrollToItem: (index, align = 'auto') =>
                 request(() => {
-                    let resolved: 'auto' | 'center' | 'end' | 'start' = align === 'smart' ? 'auto' : align;
+                    let resolved: 'auto' | 'center' | 'end' | 'start';
                     if (align === 'smart') {
                         const [atStart = 0] = virtualizer.getOffsetForIndex(index, 'start') ?? [];
                         const [atEnd = 0] = virtualizer.getOffsetForIndex(index, 'end') ?? [];
-                        const offset = scrollRef.current?.scrollTop ?? 0;
-                        // read from the virtualizer (the height prop) so the imperative handle never changes
-                        const viewport = virtualizer.scrollRect?.height ?? 0;
-                        resolved = offset >= atEnd - viewport && offset <= atStart + viewport ? 'auto' : 'center';
+                        resolved = resolveSmartAlign({
+                            offset: scrollRef.current?.scrollTop ?? 0,
+                            // read from the virtualizer (the height prop) so the imperative handle never changes
+                            viewport: virtualizer.scrollRect?.height ?? 0,
+                            atStart,
+                            atEnd,
+                        });
+                    } else {
+                        resolved = align;
                     }
                     virtualizer.scrollToIndex(index, { align: resolved });
                 }),

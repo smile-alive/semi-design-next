@@ -1,4 +1,4 @@
-import type { ResolvedPos, Schema } from '@tiptap/pm/model';
+import type { Node as ProseMirrorNode, ResolvedPos, Schema } from '@tiptap/pm/model';
 import { type EditorState, type Transaction, type Selection, Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { EditorProps, EditorView } from '@tiptap/pm/view';
 import { strings } from '../constants';
@@ -150,6 +150,175 @@ export function ensureTrailingText(_schema: Schema) {
     });
 }
 
+const isZwcText = (node: ProseMirrorNode | null) => Boolean(node?.isText && node.text === strings.ZERO_WIDTH_CHAR);
+const endsWithZwc = (node: ProseMirrorNode | null) => Boolean(node?.isText && node.text.endsWith(strings.ZERO_WIDTH_CHAR));
+const startsWithZwc = (node: ProseMirrorNode | null) => Boolean(node?.isText && node.text.startsWith(strings.ZERO_WIDTH_CHAR));
+
+interface KeyContext {
+    state: EditorState;
+    selection: Selection;
+    $from: ResolvedPos;
+    /** The innermost node holding the caret */
+    node: ProseMirrorNode;
+    key: string;
+    /** Dispatches `tr` when given, prevents the key's default and returns true */
+    claim: (tr?: Transaction) => true;
+}
+
+// Each rule returns true when it claims the key and false to leave it to the next rule
+
+function handleArrowLeftOutsideSlot({ state, $from, node, key, claim }: KeyContext) {
+    if (key !== 'ArrowLeft' || node.type.name === 'inputSlot') {
+        return false;
+    }
+    const before = $from.nodeBefore;
+    if (isZwcText(before)) {
+        const index = $from.index();
+        if (index >= 2) {
+            // [customSlot, ZWC, caret] + ArrowLeft: caret enters an input-slot's end or goes before a slot
+            if ($from.parent.child(index - 2).attrs.isCustomSlot) {
+                return claim(state.tr.setSelection(TextSelection.create(state.doc, $from.pos - 2)));
+            }
+        } else if (index === 1 && $from.pos !== 0) {
+            // [previous paragraph, line break, ZWC, caret] + ArrowLeft: caret to previous paragraph end
+            const nextCursorPos = $from.before() - 1;
+            if (nextCursorPos > 0) {
+                return claim(state.tr.setSelection(TextSelection.create(state.doc, nextCursorPos)));
+            }
+            return claim();
+        }
+        return false;
+    }
+    if (endsWithZwc(before)) {
+        return claim(state.tr.setSelection(TextSelection.create(state.doc, $from.pos - 2)));
+    }
+    return false;
+}
+
+function handleArrowRightOutsideSlot({ state, $from, node, key, claim }: KeyContext) {
+    if (key !== 'ArrowRight' || node.type.name === 'inputSlot') {
+        return false;
+    }
+    const after = $from.nodeAfter;
+    if (isZwcText(after)) {
+        const { parent } = $from;
+        const index = $from.index();
+        if (index < parent.children.length - 1) {
+            // [caret, ZWC, customSlot] + ArrowRight: caret enters an input-slot's start or goes after a slot
+            if (parent.child(index + 1).attrs.isCustomSlot) {
+                return claim(state.tr.setSelection(TextSelection.create(state.doc, $from.pos + 2)));
+            }
+        } else if (index === parent.children.length - 1 && state.doc.lastChild !== node) {
+            // [caret, ZWC, line break, next paragraph] + ArrowRight: caret to next paragraph
+            return claim(state.tr.setSelection(TextSelection.create(state.doc, $from.after() + 1)));
+        }
+        return false;
+    }
+    if (startsWithZwc(after)) {
+        return claim(state.tr.setSelection(TextSelection.create(state.doc, $from.pos + 2)));
+    }
+    return false;
+}
+
+function handleCollapsedBackspace({ state, selection, $from, node, key, claim }: KeyContext) {
+    if (key !== 'Backspace' || !selection.empty) {
+        return false;
+    }
+    const before = $from.nodeBefore;
+    const after = $from.nodeAfter;
+    // [one-char text, caret, customSlot] + Backspace: swap the char for a ZWC, or it cannot be deleted
+    if (before && before.isText && before.text?.length === 1 && before.text !== strings.ZERO_WIDTH_CHAR && after && after.attrs.isCustomSlot) {
+        const begin = $from.pos - before.nodeSize;
+        return claim(state.tr.delete(begin, $from.pos).insertText(strings.ZERO_WIDTH_CHAR, begin, begin));
+    }
+    // [optional ZWC, customSlot, caret, optional ZWC] + Backspace: remove the slot with its ZWCs
+    if (before && before.attrs.isCustomSlot) {
+        const index = $from.index();
+        const withPrevZwc = index > 1 && endsWithZwc($from.parent.child(index - 2));
+        const withNextZwc = startsWithZwc(after);
+        if (withPrevZwc || withNextZwc) {
+            const deleteStart = $from.pos - before.nodeSize - (withPrevZwc ? 1 : 0);
+            return claim(state.tr.delete(deleteStart, $from.pos + (withNextZwc ? 1 : 0)));
+        }
+    }
+    // [previous paragraph, line break, caret, ZWC] + Backspace: merge into previous paragraph
+    if (isZwcText(after) && $from.index() === 0 && $from.pos !== 1) {
+        return claim(state.tr.delete(selection.from - 2, selection.to + 1));
+    }
+    if (isZwcText(before)) {
+        const index = $from.index();
+        if (index > 1) {
+            // [customSlot, ZWC, caret] + Backspace: remove the slot together with the ZWC
+            const prevPrevNode = $from.parent.child(index - 2);
+            if (prevPrevNode.attrs.isCustomSlot) {
+                return claim(state.tr.delete($from.pos - before.nodeSize - prevPrevNode.nodeSize, $from.pos));
+            }
+        } else if (index === 1 && node.type.name !== 'inputSlot' && $from.pos !== 1) {
+            // [previous paragraph, line break, ZWC, caret, customSlot] + Backspace: merge paragraphs
+            return claim(state.tr.delete(selection.from - 1 - 2, selection.to));
+        }
+        return false;
+    }
+    // Backspace at the start of an inputSlot: move before the preceding ZWC (adding one if missing)
+    if (node.type.name === 'inputSlot' && $from.pos === $from.start()) {
+        const parentIndex = $from.index($from.depth - 1);
+        if (parentIndex > 0 && endsWithZwc($from.node($from.depth - 1).child(parentIndex - 1))) {
+            return claim(state.tr.setSelection(TextSelection.create(state.doc, $from.pos - 2)));
+        }
+        const pos = $from.pos - 1;
+        const tr = state.tr.insertText(strings.ZERO_WIDTH_CHAR, pos, pos + 1);
+        return claim(tr.setSelection(TextSelection.create(tr.doc, pos)));
+    }
+    return false;
+}
+
+// a selection that ends next to a ZWC takes the ZWC with it
+function handleRangeBackspace({ state, selection, $from, key, claim }: KeyContext) {
+    if (key !== 'Backspace' || selection.empty) {
+        return false;
+    }
+    const withPrevZwc = endsWithZwc($from.nodeBefore);
+    const withNextZwc = startsWithZwc($from.nodeAfter);
+    if (!withPrevZwc && !withNextZwc) {
+        return false;
+    }
+    return claim(state.tr.delete(selection.from - (withPrevZwc ? 1 : 0), selection.to + (withNextZwc ? 1 : 0)));
+}
+
+function handleKeyInsideInputSlot({ state, selection, $from, node, key, claim }: KeyContext) {
+    if (node.type.name !== 'inputSlot') {
+        return false;
+    }
+    const visibleText = node.textContent.replaceAll(strings.ZERO_WIDTH_CHAR, '');
+    const onlyZeroWidth = node.textContent.length > 0 && visibleText.length === 0;
+    // while the placeholder shows, one arrow key press must move the caret out of the slot
+    if (onlyZeroWidth && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+        const pos = key === 'ArrowLeft' ? $from.before() : $from.after();
+        if (selection.from - pos !== 1 && selection.from - pos !== -1) {
+            return claim(state.tr.setSelection(TextSelection.create(state.doc, pos)));
+        }
+    }
+    if (key === 'Backspace' && selection.empty) {
+        if ($from.pos === $from.end() && visibleText.length === 1) {
+            return claim(state.tr.insertText(strings.ZERO_WIDTH_CHAR, $from.start(), $from.end()));
+        }
+        if (onlyZeroWidth) {
+            const pos = $from.before();
+            return claim(state.tr.delete(pos, pos + node.nodeSize));
+        }
+    }
+    if (key === 'Backspace' && !selection.empty && $from.parent === node && selection.from === $from.start() && selection.to >= $from.end()) {
+        const { tr } = state;
+        if (selection.to > $from.end()) {
+            tr.delete($from.end(), selection.to);
+        }
+        tr.insertText(strings.ZERO_WIDTH_CHAR, $from.start(), $from.end());
+        tr.setSelection(TextSelection.create(tr.doc, $from.start() + 1));
+        return claim(tr);
+    }
+    return false;
+}
+
 export function keyDownHandlePlugin(_schema: Schema) {
     return new Plugin({
         key: new PluginKey('prevent-empty-inline-node'),
@@ -158,234 +327,19 @@ export function keyDownHandlePlugin(_schema: Schema) {
                 if (view.composing) {
                     return false;
                 }
-                const { state, dispatch } = view;
+                const { state } = view;
                 const { selection } = state;
                 const { $from } = selection;
-                const node = $from.node();
-                if (event.key === 'ArrowLeft' && node.type.name !== 'inputSlot') {
-                    if ($from.nodeBefore && $from.nodeBefore.isText && $from.nodeBefore.text) {
-                        if ($from.nodeBefore.text === strings.ZERO_WIDTH_CHAR) {
-                            const parent = $from.parent;
-                            const index = $from.index();
-                            if (index >= 2) {
-                                // [customSlot, ZWC, caret] + ArrowLeft: caret enters an input-slot's end
-                                // or goes before a slot
-                                const secondBeforeCursorNode = parent.child(index - 2);
-                                if (secondBeforeCursorNode.attrs.isCustomSlot) {
-                                    const nextCursorPos = $from.pos - 2;
-                                    dispatch(state.tr.setSelection(TextSelection.create(state.doc, nextCursorPos)));
-                                    event.preventDefault();
-                                    return true;
-                                }
-                            } else if (index === 1 && $from.pos !== 0) {
-                                // [previous paragraph, line break, ZWC, caret] + ArrowLeft:
-                                // caret to previous paragraph end
-                                const nextCursorPos = $from.before() - 1;
-                                if (nextCursorPos > 0) {
-                                    dispatch(state.tr.setSelection(TextSelection.create(state.doc, nextCursorPos)));
-                                }
-                                event.preventDefault();
-                                return true;
-                            }
-                        } else if ($from.nodeBefore.text.endsWith(strings.ZERO_WIDTH_CHAR)) {
-                            const nextCursorPos = $from.pos - 2;
-                            dispatch(state.tr.setSelection(TextSelection.create(state.doc, nextCursorPos)));
-                            event.preventDefault();
-                            return true;
-                        }
+                const claim = (tr?: Transaction) => {
+                    if (tr) {
+                        view.dispatch(tr);
                     }
-                }
-                if (event.key === 'ArrowRight' && node.type.name !== 'inputSlot') {
-                    if ($from.nodeAfter && $from.nodeAfter.isText) {
-                        if ($from.nodeAfter.text === strings.ZERO_WIDTH_CHAR) {
-                            const parent = $from.parent;
-                            const index = $from.index();
-                            if (index < parent.children.length - 1) {
-                                // [caret, ZWC, customSlot] + ArrowRight: caret enters an input-slot's start
-                                // or goes after a slot
-                                const secondAfterCursorNode = parent.child(index + 1);
-                                if (secondAfterCursorNode.attrs.isCustomSlot) {
-                                    const newPos = $from.pos + 2;
-                                    dispatch(state.tr.setSelection(TextSelection.create(state.doc, newPos)));
-                                    event.preventDefault();
-                                    return true;
-                                }
-                            } else if (index === parent.children.length - 1 && state.doc.lastChild !== node) {
-                                // [caret, ZWC, line break, next paragraph] + ArrowRight: caret to next paragraph
-                                const nextCursorPos = $from.after() + 1;
-                                dispatch(state.tr.setSelection(TextSelection.create(state.doc, nextCursorPos)));
-                                event.preventDefault();
-                                return true;
-                            }
-                        } else if ($from.nodeAfter.text.startsWith(strings.ZERO_WIDTH_CHAR)) {
-                            const nextCursorPos = $from.pos + 2;
-                            dispatch(state.tr.setSelection(TextSelection.create(state.doc, nextCursorPos)));
-                            event.preventDefault();
-                            return true;
-                        }
-                    }
-                }
-
-                if (event.key === 'Backspace' && selection.empty) {
-                    const beforeNode = $from.nodeBefore;
-                    const afterNode = $from.nodeAfter;
-                    // [one-char text, caret, customSlot] + Backspace: swap the char for a ZWC, or it cannot be deleted
-                    if ($from.nodeBefore && $from.nodeBefore.isText && $from.nodeBefore.text?.length === 1 && $from.nodeBefore.text !== strings.ZERO_WIDTH_CHAR && $from.nodeAfter && $from.nodeAfter.attrs.isCustomSlot) {
-                        const begin = $from.pos - $from.nodeBefore.nodeSize;
-                        const end = $from.pos;
-                        let tr = state.tr.delete(begin, end);
-                        tr = tr.insertText(strings.ZERO_WIDTH_CHAR, begin, begin);
-                        dispatch(tr);
-                        event.preventDefault();
-                        return true;
-                    }
-                    // [optional ZWC, customSlot, caret, optional ZWC] + Backspace: remove the slot with its ZWCs
-                    if (beforeNode && beforeNode.attrs.isCustomSlot) {
-                        const parent = $from.parent;
-                        const index = $from.index();
-                        const initalStart = $from.pos - beforeNode.nodeSize;
-                        const intialEnd = $from.pos;
-                        let deleteStart = initalStart;
-                        let deleteEnd = intialEnd;
-                        if (index > 1) {
-                            const prevPrevNode = parent.child(index - 2);
-                            if (prevPrevNode && prevPrevNode.isText && prevPrevNode.text.endsWith(strings.ZERO_WIDTH_CHAR)) {
-                                deleteStart = deleteStart - 1;
-                            }
-                        }
-                        if (afterNode?.isText && afterNode.text.startsWith(strings.ZERO_WIDTH_CHAR)) {
-                            deleteEnd = deleteEnd + 1;
-                        }
-                        if (deleteStart !== initalStart || deleteEnd !== intialEnd) {
-                            const tr = state.tr.delete(deleteStart, deleteEnd);
-                            dispatch(tr);
-                            event.preventDefault();
-                            return true;
-                        }
-                    }
-
-                    if (afterNode && afterNode.isText && afterNode.text === strings.ZERO_WIDTH_CHAR) {
-                        const index = $from.index();
-                        if (index === 0 && $from.pos !== 1) {
-                            // [previous paragraph, line break, caret, ZWC] + Backspace: merge into previous paragraph
-                            const startPos = selection.from - 2;
-                            const tr = state.tr.delete(startPos, selection.to + 1);
-                            dispatch(tr);
-                            event.preventDefault();
-                            return true;
-                        }
-                    }
-                    if (beforeNode && beforeNode.isText && beforeNode.text === strings.ZERO_WIDTH_CHAR) {
-                        const parent = $from.parent;
-                        const index = $from.index();
-                        if (index > 1) {
-                            // [customSlot, ZWC, caret] + Backspace: remove the slot together with the ZWC
-                            const prevPrevNode = parent.child(index - 2);
-                            if (prevPrevNode.attrs.isCustomSlot) {
-                                const deleteStart = $from.pos - beforeNode.nodeSize - prevPrevNode.nodeSize;
-                                const tr = state.tr.delete(deleteStart, $from.pos);
-                                dispatch(tr);
-                                event.preventDefault();
-                                return true;
-                            }
-                        } else if (index === 1 && node.type.name !== 'inputSlot') {
-                            // [previous paragraph, line break, ZWC, caret, customSlot] + Backspace: merge paragraphs
-                            if ($from.pos !== 1) {
-                                const startPos = selection.from - 1 - 2;
-                                const tr = state.tr.delete(startPos, selection.to);
-                                dispatch(tr);
-                                event.preventDefault();
-                                return true;
-                            }
-                        }
-                    } else {
-                        // Backspace at the start of an inputSlot: move before the preceding ZWC (adding one if missing)
-                        if (node.type.name === 'inputSlot' && $from.pos === $from.start()) {
-                            const grandParent = $from.node($from.depth - 1);
-                            let parentPrevNode = null;
-                            const parentIndex = $from.index($from.depth - 1);
-                            if (parentIndex > 0) {
-                                parentPrevNode = grandParent.child(parentIndex - 1);
-                                if (parentPrevNode && parentPrevNode.isText && parentPrevNode.text.endsWith(strings.ZERO_WIDTH_CHAR)) {
-                                    const pos = $from.pos - 2;
-                                    dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos)));
-                                    event.preventDefault();
-                                    return true;
-                                }
-                            }
-                            const pos = $from.pos - 1;
-                            let tr = state.tr.insertText(strings.ZERO_WIDTH_CHAR, pos, pos + 1);
-                            tr = tr.setSelection(TextSelection.create(tr.doc, pos));
-                            dispatch(tr);
-                            event.preventDefault();
-                            return true;
-                        }
-                    }
-                }
-
-                if (event.key === 'Backspace' && !selection.empty) {
-                    let startPos = selection.from;
-                    let endPos = selection.to;
-                    const nodeBefore = $from.nodeBefore;
-                    const nodeAfter = $from.nodeAfter;
-                    if (nodeBefore && nodeBefore.isText && nodeBefore.text.endsWith(strings.ZERO_WIDTH_CHAR)) {
-                        startPos -= 1;
-                    }
-                    if (nodeAfter && nodeAfter.isText && nodeAfter.text.startsWith(strings.ZERO_WIDTH_CHAR)) {
-                        endPos += 1;
-                    }
-                    if (startPos !== selection.from || endPos !== selection.to) {
-                        let tr = state.tr.delete(startPos, endPos);
-                        dispatch(tr);
-                        event.preventDefault();
-                        return true;
-                    }
-                }
-
-                if (node.type.name === 'inputSlot') {
-                    // while the placeholder shows, one arrow key press must move the caret out of the slot
-                    const slotVisibleText = node.textContent.replaceAll(strings.ZERO_WIDTH_CHAR, '');
-                    if (slotVisibleText.length === 0 && node.textContent.length > 0 && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
-                        const pos = event.key === 'ArrowLeft' ? $from.before() : $from.after();
-                        if (selection.from - pos !== 1 && selection.from - pos !== -1) {
-                            dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos)));
-                            event.preventDefault();
-                            return true;
-                        }
-                    }
-                    if (event.key === 'Backspace' && selection.empty) {
-                        const visibleText = node.textContent.replaceAll(strings.ZERO_WIDTH_CHAR, '');
-                        const onlyZeroWidth = node.textContent.length > 0 && visibleText.length === 0;
-
-                        if ($from.pos === $from.end() && visibleText.length === 1) {
-                            const tr = state.tr.insertText(strings.ZERO_WIDTH_CHAR, $from.start(), $from.end());
-                            dispatch(tr);
-                            event.preventDefault();
-                            return true;
-                        }
-
-                        if (onlyZeroWidth) {
-                            const pos = $from.before();
-                            dispatch(state.tr.delete(pos, pos + node.nodeSize));
-                            event.preventDefault();
-                            return true;
-                        }
-                    }
-
-                    if (!selection.empty && $from.parent === node && selection.from === $from.start() && selection.to >= $from.end() && event.key === 'Backspace') {
-                        const tr = state.tr;
-                        if (selection.to > $from.end()) {
-                            tr.delete($from.end(), selection.to);
-                        }
-                        tr.insertText(strings.ZERO_WIDTH_CHAR, $from.start(), $from.end());
-                        const pos = $from.start() + 1;
-                        tr.setSelection(TextSelection.create(tr.doc, pos));
-                        dispatch(tr);
-                        event.preventDefault();
-                        return true;
-                    }
-                }
-                return false;
+                    event.preventDefault();
+                    return true as const;
+                };
+                const context: KeyContext = { state, selection, $from, node: $from.node(), key: event.key, claim };
+                // the order is the rules' priority: a later rule only sees keys every earlier one left
+                return handleArrowLeftOutsideSlot(context) || handleArrowRightOutsideSlot(context) || handleCollapsedBackspace(context) || handleRangeBackspace(context) || handleKeyInsideInputSlot(context);
             },
         },
     });

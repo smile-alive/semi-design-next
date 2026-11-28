@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vite-plus/test';
 import InputNumberFoundation, { type InputNumberAdapter, type InputNumberBaseProps } from '../foundation';
 
 class ParseProbe extends InputNumberFoundation {
-    parse(value: string, needCheckPrec = true) {
-        return this.doParse(value, needCheckPrec);
+    parse(value: string, checkPrec = true) {
+        return this.doParse(value, { checkPrec });
     }
 }
 

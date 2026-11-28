@@ -4,7 +4,7 @@ import { xor } from 'es-toolkit';
 import { get } from 'es-toolkit/compat';
 import { addClass, removeClass } from '../../utils/index';
 import { cssClasses, strings, numbers } from './constants';
-import type { BaseEllipsis, BaseHeadWidth, BaseRowKeyType } from './foundation';
+import type { BaseEllipsis, BaseHeadWidth, BaseRowKey, BaseRowKeyType } from './foundation';
 
 export function getColumnKey(column: Record<string, any>, keyPropNames: string[]) {
     keyPropNames = Array.isArray(keyPropNames) ? keyPropNames : ['key', 'dataIndex'];
@@ -86,7 +86,7 @@ export function isSelectionColumn(column: Record<string, any>) {
     return column?.key === strings.DEFAULT_KEY_COLUMN_SELECTION;
 }
 
-export function getRecordKey(record: Record<string, any>, rowKey: string | number | ((record: Record<string, any>) => string | number)) {
+export function getRecordKey<R>(record: R, rowKey: BaseRowKey<R>) {
     if (rowKey === undefined) {
         rowKey = 'key';
     }

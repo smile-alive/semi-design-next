@@ -407,7 +407,7 @@
         event?.preventDefault();
         const target = event?.currentTarget instanceof Element ? event.currentTarget.closest(`.${tagCssClasses.PREFIX}`) : null;
         if (target && target === FocusTrapHandle.getActiveElement(target)) {
-            foundation.focus(undefined, false);
+            foundation.focus(false);
         }
         foundation.removeTag(option as BasicOptionProps);
     };

@@ -104,7 +104,6 @@
     let wrap = $state<HTMLDivElement>();
     let head = $state<HTMLDivElement>();
     let body = $state<ReturnType<typeof Body>>();
-    let lastScrollLeft: number | undefined;
     let lastData: AnyRecord[] = [];
     let widthFrame = 0;
 
@@ -267,6 +266,7 @@
         () => ({
             getWrapper: () => wrap,
             getBodyWrapper: () => body?.element(),
+            getHeaderWrapper: () => head,
             notifyFilterDropdownVisibleChange: (column, visible) => column.onFilterDropdownVisibleChange?.(visible),
             notifyPageChange: (currentPage, pageSize) => paginationOptions?.onChange?.(currentPage, pageSize),
             notifyChange: (changeInfo) => {
@@ -342,28 +342,7 @@
 
     const readCellWidths = (list: ColumnProps[]) => getCellWidths(view.headWidths, list, isVirtualized);
 
-    // synced on the DOM, not state, so a horizontal scroll re-renders nothing
-    const handleBodyScroll = (event: Event) => {
-        const target = event.target;
-        if (event.currentTarget !== target || !(target instanceof HTMLElement)) {
-            return;
-        }
-        const scroller = body?.element();
-        if (target === head && scroller && foundation.headerFollowsInCss()) {
-            // focus scrolled the clipped header to reveal a cell; the body takes the distance, and the header's
-            // animation follows it
-            scroller.scrollLeft += target.scrollLeft;
-            target.scrollLeft = 0;
-        } else if (target.scrollLeft !== lastScrollLeft) {
-            if (target === scroller && head && !foundation.headerFollowsInCss()) {
-                head.scrollLeft = target.scrollLeft;
-            } else if (target === head && scroller) {
-                scroller.scrollLeft = target.scrollLeft;
-            }
-        }
-        lastScrollLeft = target.scrollLeft;
-        foundation.syncScrollEdges();
-    };
+    const handleBodyScroll = (event: Event) => event.currentTarget === event.target && event.target instanceof HTMLElement && foundation.handleScroll(event.target);
 
     // Reads the latest overrides, not those of the last render: the moves of a fast drag can arrive before a render
     const resizeColumn = (column: ColumnProps, phase: 'start' | 'move' | 'stop', width?: number) => {

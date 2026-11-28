@@ -319,7 +319,6 @@ export default function NormalTable<RecordType extends Record<string, any>>(prop
     const wrapRef = useRef<HTMLDivElement>(null);
     const bodyWrapRef = useRef<HTMLDivElement>(null);
     const headerWrapRef = useRef<HTMLElement>(null);
-    const lastScrollLeft = useRef<number>(undefined);
     const widthFrameRef = useRef(0);
 
     const cachedColumns = useMemo(() => resolveColumns(propColumns, children), [propColumns, children]);
@@ -338,6 +337,7 @@ export default function NormalTable<RecordType extends Record<string, any>>(prop
             return {
                 getWrapper: () => wrapRef.current,
                 getBodyWrapper: () => bodyWrapRef.current,
+                getHeaderWrapper: () => headerWrapRef.current,
                 notifyFilterDropdownVisibleChange: (column, visible) => column.onFilterDropdownVisibleChange?.(visible),
                 notifyPageChange: (currentPage, pageSize) => (base.getProp('pagination') as TablePaginationProps)?.onChange?.(currentPage, pageSize),
                 notifyChange: (changeInfo) => base.getProps().onChange?.(changeInfo),
@@ -430,31 +430,7 @@ export default function NormalTable<RecordType extends Record<string, any>>(prop
     const selectedRowKeysSet = rowSelection?.selectedRowKeysSet ?? EMPTY_KEY_SET;
     const wrapStyle = { ...style };
 
-    const handleBodyScroll = useCallback(
-        (e: BodyScrollEvent) => {
-            if (e.currentTarget !== e.target) {
-                return;
-            }
-            const { target } = e;
-            const headTable = headerWrapRef.current;
-            const bodyTable = bodyWrapRef.current;
-            if (target === headTable && bodyTable && foundation.headerFollowsInCss()) {
-                // focus scrolled the clipped header to reveal a cell; the body takes the distance, and the header's
-                // animation follows it
-                bodyTable.scrollLeft += target.scrollLeft;
-                target.scrollLeft = 0;
-            } else if (target.scrollLeft !== lastScrollLeft.current) {
-                if (target === bodyTable && headTable && !foundation.headerFollowsInCss()) {
-                    headTable.scrollLeft = target.scrollLeft;
-                } else if (target === headTable && bodyTable) {
-                    bodyTable.scrollLeft = target.scrollLeft;
-                }
-            }
-            lastScrollLeft.current = target.scrollLeft;
-            foundation.syncScrollEdges();
-        },
-        [foundation]
-    );
+    const handleBodyScroll = useCallback((e: BodyScrollEvent) => e.currentTarget === e.target && foundation.handleScroll(e.currentTarget), [foundation]);
 
     const cellWidthsOf = useCallback((flattenedColumns: ColumnProps<RecordType>[]) => getCellWidths(headWidths, flattenedColumns, isVirtualized), [headWidths, isVirtualized]);
 

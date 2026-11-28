@@ -46,6 +46,19 @@ export class JSONModel {
         }
     }
 
+    #publishChange(op: IModelContentChangeEvent | IModelContentChangeEvent[], syncWorker: (manager: JsonWorkerManager) => Promise<unknown>) {
+        this.#emitter?.emit('contentChanged', op);
+        const manager = this.#jsonWorkerManager;
+        if (!manager) {
+            return;
+        }
+        void syncWorker(manager)
+            .then(() => manager.validate())
+            .then(({ problems, root }) => {
+                this.#emitter?.emit('problemsChanged', { problems, root });
+            });
+    }
+
     #getEndOfLine(eol: EndOfLinePreference): string {
         switch (eol) {
             case EndOfLinePreference.LF:
@@ -99,23 +112,7 @@ export class JSONModel {
         const command = this.#createCommand(op);
         this.pushUndoStack(command);
         command.execute();
-
-        if (!isInWorkerThread()) {
-            this.#emitter?.emit('contentChanged', op);
-        }
-        if (this.#jsonWorkerManager) {
-            void this.#jsonWorkerManager
-                .updateModel(op)
-                .then(() => {
-                    return this.#jsonWorkerManager?.validate();
-                })
-                .then((result) => {
-                    this.#emitter?.emit('problemsChanged', {
-                        problems: result.problems,
-                        root: result.root,
-                    });
-                });
-        }
+        this.#publishChange(op, (manager) => manager.updateModel(op));
     }
 
     updateLastChangeBufferPos(op: IModelContentChangeEvent) {
@@ -168,13 +165,6 @@ export class JSONModel {
         }
     }
 
-    pushRedoStack(command: Command) {
-        this.#redoStack.push(command);
-        if (this.#redoStack.length > this.#MAX_STACK_SIZE) {
-            this.#redoStack.shift();
-        }
-    }
-
     canUndo() {
         return this.#undoStack.length > 0;
     }
@@ -189,22 +179,7 @@ export class JSONModel {
         const command = this.#undoStack.pop();
         command.undo();
         this.#redoStack.push(command);
-        if (!isInWorkerThread()) {
-            this.#emitter?.emit('contentChanged', command.operation);
-        }
-        if (this.#jsonWorkerManager) {
-            void this.#jsonWorkerManager
-                .undo()
-                .then(() => {
-                    return this.#jsonWorkerManager?.validate();
-                })
-                .then((result) => {
-                    this.#emitter?.emit('problemsChanged', {
-                        problems: result.problems,
-                        root: result.root,
-                    });
-                });
-        }
+        this.#publishChange(command.operation, (manager) => manager.undo());
     }
 
     redo() {
@@ -213,22 +188,7 @@ export class JSONModel {
         const command = this.#redoStack.pop();
         command.execute();
         this.#undoStack.push(command);
-        if (!isInWorkerThread()) {
-            this.#emitter?.emit('contentChanged', command.operation);
-        }
-        if (this.#jsonWorkerManager) {
-            void this.#jsonWorkerManager
-                .redo()
-                .then(() => {
-                    return this.#jsonWorkerManager?.validate();
-                })
-                .then((result) => {
-                    this.#emitter?.emit('problemsChanged', {
-                        problems: result.problems,
-                        root: result.root,
-                    });
-                });
-        }
+        this.#publishChange(command.operation, (manager) => manager.redo());
     }
 
     getValue() {

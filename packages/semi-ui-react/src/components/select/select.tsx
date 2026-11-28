@@ -685,7 +685,7 @@ function Select(rawProps: SelectBodyProps) {
         }
         const tag = e?.currentTarget instanceof Element ? e.currentTarget.closest(`.${tagCssClasses.PREFIX}`) : null;
         if (tag && tag === FocusTrapHandle.getActiveElement(tag)) {
-            foundation.focus(undefined, false);
+            foundation.focus(false);
         }
         foundation.removeTag(option);
     };

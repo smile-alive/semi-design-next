@@ -109,7 +109,6 @@ export default function NormalTable(props: TableProps) {
     let wrap: HTMLDivElement | undefined;
     let bodyWrap: HTMLDivElement | undefined;
     let headerWrap: HTMLElement | undefined;
-    let lastScrollLeft: number | undefined;
 
     const scheduleWidthSync = useRaf();
 
@@ -156,6 +155,7 @@ export default function NormalTable(props: TableProps) {
             return {
                 getWrapper: () => wrap,
                 getBodyWrapper: () => bodyWrap,
+                getHeaderWrapper: () => headerWrap,
                 notifyFilterDropdownVisibleChange: (column, visible) => column.onFilterDropdownVisibleChange?.(visible),
                 notifyPageChange: (currentPage, pageSize) => (base.getProp('pagination') as TablePaginationProps | undefined)?.onChange?.(currentPage, pageSize),
                 notifyChange: (changeInfo) => base.getProps().onChange?.(changeInfo),
@@ -273,26 +273,7 @@ export default function NormalTable(props: TableProps) {
 
     const paginationPosition = () => ((pagination() as TablePaginationProps | undefined)?.position ?? 'bottom') as string;
 
-    const handleBodyScroll = (e: Event) => {
-        const target = e.target;
-        if (e.currentTarget !== target || !(target instanceof HTMLElement)) {
-            return;
-        }
-        if (target === headerWrap && bodyWrap && foundation.headerFollowsInCss()) {
-            // focus scrolled the clipped header to reveal a cell; the body takes the distance, and the header's
-            // animation follows it
-            bodyWrap.scrollLeft += target.scrollLeft;
-            target.scrollLeft = 0;
-        } else if (target.scrollLeft !== lastScrollLeft) {
-            if (target === bodyWrap && headerWrap && !foundation.headerFollowsInCss()) {
-                headerWrap.scrollLeft = target.scrollLeft;
-            } else if (target === headerWrap && bodyWrap) {
-                bodyWrap.scrollLeft = target.scrollLeft;
-            }
-        }
-        lastScrollLeft = target.scrollLeft;
-        foundation.syncScrollEdges();
-    };
+    const handleBodyScroll = (e: Event) => e.currentTarget === e.target && e.target instanceof HTMLElement && foundation.handleScroll(e.target);
 
     const rowExpandable = (record: AnyRecord) => mergedRowExpandable(record, { childrenRecordName: local.childrenRecordName ?? 'children', hasExpandedRow: typeof local.expandedRowRender === 'function', rowExpandable: local.rowExpandable });
 

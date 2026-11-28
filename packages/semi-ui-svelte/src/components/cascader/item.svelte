@@ -94,18 +94,8 @@
     const results = $derived(searchable ? (data as SearchData[]) : []);
     const sets = $derived({ activeKeys, selectedKeys, loadedKeys, loadingKeys, checkedKeys, halfCheckedKeys });
 
-    const isDisabled = (item: CascaderEntity | SearchData) => {
-        return Boolean(item.data.disabled || ('disabled' in item && item.disabled));
-    };
-
     const isBranch = (item: CascaderEntity) => {
         return CascaderFoundation.isBranch(item.data, hasLoadData);
-    };
-
-    const handleClick = (event: MouseEvent, item: CascaderEntity | SearchData) => {
-        if (!isDisabled(item)) {
-            onItemClick(event, item);
-        }
     };
 
     const handleHover = (event: MouseEvent, item: CascaderEntity) => {
@@ -160,7 +150,7 @@
 {#snippet result(item: SearchData, rowStyle?: string)}
     {#if filterItem}
         {@render filterItem({
-            props: { ...resultAttrs(item, rowStyle), class: resultClass(item), onclick: (event) => handleClick(event, item) },
+            props: { ...resultAttrs(item, rowStyle), class: resultClass(item), onclick: (event) => onItemClick(event, item) },
             inputValue: keyword,
             disabled: item.disabled,
             data: item.pathData ?? [],
@@ -171,7 +161,7 @@
     {:else}
         <!-- the combobox handles the keys: it points at this option with aria-activedescendant -->
         <!-- the row's style last: the virtual row's position must win over the caller's style -->
-        <li {...resultAttrs(item, rowStyle)} class={resultClass(item)} style={[styles?.item, rowStyle].filter(Boolean).join(';') || undefined} onclick={(event) => handleClick(event, item)}>
+        <li {...resultAttrs(item, rowStyle)} class={resultClass(item)} style={[styles?.item, rowStyle].filter(Boolean).join(';') || undefined} onclick={(event) => onItemClick(event, item)}>
             <span class={[`${prefix}-label`, classNames?.itemContent]} style={styles?.itemContent}>
                 {#if multiple}
                     {@render checkbox(item)}
@@ -266,7 +256,7 @@
                             id={optionId(item.key)}
                             role="treeitem"
                             style={styles?.item}
-                            onclick={(event) => handleClick(event, item)}
+                            onclick={(event) => onItemClick(event, item)}
                             onmouseenter={(event) => handleHover(event, item)}
                         >
                             <span class={[`${prefix}-label`, classNames?.itemContent]} style={styles?.itemContent}>

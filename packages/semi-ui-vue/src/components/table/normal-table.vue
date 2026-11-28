@@ -42,11 +42,10 @@
     // below track the root only because it never remounts; give it a function ref if it gains a v-if or a changing key
     const roots = useTemplateRef('root');
     const wraps = useTemplateRef('wrap');
-    const heads = useTemplateRef('head');
 
-    // explicit type: the adapter reads this ref while the template reads foundation state, which would make inference circular
+    // explicit types: the adapter reads these refs while the template reads foundation state, which would make inference circular
+    const heads = useTemplateRef<InstanceType<typeof HeadTable>[]>('head');
     const bodies = useTemplateRef<InstanceType<typeof Body>[]>('body');
-    let lastScrollLeft: number | undefined;
 
     /*
      * The foundation compares dataSource by reference, so rows added or removed in place (push, splice) get a new
@@ -132,29 +131,7 @@
 
     const renderTitle = (column: ColumnProps, titleProps: TableHeaderCellSlotProps) => slotOutput(resolveColumnSlot('title', column), titleProps) ?? column.title;
 
-    // synced on the DOM, not state, so a horizontal scroll re-renders nothing
-    const handleBodyScroll = (event: Event) => {
-        const target = event.target as HTMLElement;
-        if (event.currentTarget !== target) {
-            return;
-        }
-        const head = toElement(heads.value?.[0]);
-        const body = bodies.value?.[0]?.element();
-        if (target === head && body && foundation.headerFollowsInCss()) {
-            // focus scrolled the clipped header to reveal a cell; the body takes the distance, and the header's
-            // animation follows it
-            body.scrollLeft += target.scrollLeft;
-            target.scrollLeft = 0;
-        } else if (target.scrollLeft !== lastScrollLeft) {
-            if (target === body && head && !foundation.headerFollowsInCss()) {
-                head.scrollLeft = target.scrollLeft;
-            } else if (target === head && body) {
-                body.scrollLeft = target.scrollLeft;
-            }
-        }
-        lastScrollLeft = target.scrollLeft;
-        foundation.syncScrollEdges();
-    };
+    const handleBodyScroll = (event: Event) => event.currentTarget === event.target && foundation.handleScroll(event.target as HTMLElement);
 
     const syncTableWidth = () => {
         const root = roots.value?.[0];
@@ -194,6 +171,7 @@
         (base) => ({
             getWrapper: () => wraps.value?.[0],
             getBodyWrapper: () => bodies.value?.[0]?.element(),
+            getHeaderWrapper: () => toElement(heads.value?.[0]),
             notifyFilterDropdownVisibleChange: (column, visible) => column.onFilterDropdownVisibleChange?.(visible),
             notifyPageChange: (currentPage, pageSize) => (base.getProp('pagination') as TablePaginationProps | undefined)?.onChange?.(currentPage, pageSize),
             notifyChange: (changeInfo) => emit('change', changeInfo as TableChangeInfo<R>),

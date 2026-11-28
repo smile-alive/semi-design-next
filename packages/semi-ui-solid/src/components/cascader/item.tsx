@@ -105,14 +105,6 @@ export default function Item(props: CascaderItemProps) {
 
     const results = () => props.data as Data[];
 
-    const isDisabled = (item: Entity | Data) => Boolean(item.data.disabled || ('disabled' in item && item.disabled));
-
-    const onClick = (e: MouseEvent, item: Entity | Data) => {
-        if (!isDisabled(item)) {
-            props.onItemClick(e, item);
-        }
-    };
-
     const onHover = (e: MouseEvent, item: Entity) => {
         if (!item.data.disabled && props.showNext === strings.SHOW_NEXT_BY_HOVER) {
             props.onItemHover(e, item);
@@ -172,7 +164,7 @@ export default function Item(props: CascaderItemProps) {
                 aria-posinset={itemProps.index + 1}
                 aria-setsize={itemProps.column.items.length}
                 role="treeitem"
-                onClick={(e) => onClick(e, itemProps.item)}
+                onClick={(e) => props.onItemClick(e, itemProps.item)}
                 onMouseEnter={(e) => onHover(e, itemProps.item)}
             >
                 <span class={clsx(`${prefixcls}-label`, props.classNames?.itemContent)} style={props.styles?.itemContent}>
@@ -236,7 +228,7 @@ export default function Item(props: CascaderItemProps) {
             );
         const ariaDisabled = () => rowProps.item.disabled || undefined;
         const ariaSelected = () => (props.multiple ? props.checkedKeys.has(key()) : selected());
-        const onItemClickInList = (e: MouseEvent) => onClick(e, rowProps.item);
+        const onItemClickInList = (e: MouseEvent) => props.onItemClick(e, rowProps.item);
         const onCheck = (e: CheckboxEvent) => onCheckboxChange(e, rowProps.item);
 
         const Rendered = (renderedProps: { render: NonNullable<CascaderItemProps['filterRender']> }) => {

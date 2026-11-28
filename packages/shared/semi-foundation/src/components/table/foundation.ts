@@ -7,7 +7,7 @@ import { differenceUnique, withOrderSort, isObject, type ArrayElement, warning, 
 import type { BaseCheckboxProps } from '../checkbox/checkbox-foundation';
 import { convertDataToEntities, calcCheckedKeysForChecked, calcCheckedKeysForCheckedKeys, calcCheckedKeysForUnchecked } from '../tree/tree-util';
 import { strings, numbers } from './constants';
-import { buildRecordsByKey, flattenBodyRows, getChangedRowKeys, isMissingDataIndex, mergeColumns } from './utils';
+import { buildRecordsByKey, flattenBodyRows, getChangedRowKeys, getNextSortOrder, getRecordKey, isMissingDataIndex, mergeColumns } from './utils';
 
 export interface BaseColumnProps<RecordType> {
     align?: BaseAlign;
@@ -66,6 +66,8 @@ export interface TableAdapter<RecordType, P extends TableBaseProps<RecordType> =
     getWrapper: () => HTMLElement | null | undefined;
     /** The body scroller; null while it is not mounted */
     getBodyWrapper: () => HTMLElement | null | undefined;
+    /** The header scroller: the separate header table, or the header inside the body; null while it is not mounted */
+    getHeaderWrapper: () => HTMLElement | null | undefined;
     notifyFilterDropdownVisibleChange: (column: BaseColumnProps<RecordType>, visible: boolean) => void;
     /** Calls pagination.onChange, which takes over paging from the table */
     notifyPageChange: (currentPage: number, pageSize: number) => void;
@@ -167,6 +169,7 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
     #rangeResult: Set<BaseRowKeyType> | null = null;
     #spaceShiftKey = false;
     #missingDataIndex = false;
+    #lastScrollLeft: number | undefined;
     // every prop deriveState or handlePropsChange compares with its previous value; one missing here never updates
     static override readonly propKeys = ['flattenColumns', 'dataSource', 'rowSelection', 'pagination', 'expandedRowKeys', 'expandAllRows', 'expandAllGroupRows'];
 
@@ -329,6 +332,16 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
         this.setState({ halfCheckedRowKeys, halfCheckedRowKeysSet: new Set(halfCheckedRowKeys) });
     }
 
+    #commitSelection(selectedRowKeys: BaseRowKeyType[], halfCheckedRowKeys?: BaseRowKeyType[]) {
+        if (this.#selectionIsControlled()) {
+            return;
+        }
+        this.#setSelectedRowKeys(selectedRowKeys);
+        if (halfCheckedRowKeys) {
+            this.#setHalfCheckedRowKeys(halfCheckedRowKeys);
+        }
+    }
+
     #setPageDisabledRowKeys(pageDisabledRowKeys: BaseRowKeyType[]) {
         this.setState({ pageDisabledRowKeys, pageDisabledRowKeysSet: new Set(pageDisabledRowKeys) });
     }
@@ -379,9 +392,7 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
             return true;
         }
         const selectedRowKeys = [...nextKeys];
-        if (!this.#selectionIsControlled()) {
-            this.#setSelectedRowKeys(selectedRowKeys);
-        }
+        this.#commitSelection(selectedRowKeys);
         this.adapter.notifySelectionChange(selectedRowKeys, this.getRecordsByKeys(null, selectedRowKeys));
         return true;
     }
@@ -888,11 +899,9 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
         return pagination;
     }
 
+    // the header selection cell passes no record
     static getRecordKey<R>({ rowKey }: BaseTableDataProps<R>, record: R): BaseRowKeyType {
-        if (!record) {
-            return undefined;
-        }
-        return typeof rowKey === 'function' ? rowKey(record) : get(record, rowKey);
+        return record ? getRecordKey(record, rowKey) : undefined;
     }
 
     static getAllDisabledRowKeys<R>(props: BaseTableDataProps<R>, dataSource: R[], getCheckboxProps?: GetCheckboxProps<R>) {
@@ -1143,7 +1152,7 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
         };
     }
 
-    /** Hosts call it after mount, on body scroll and when the table or its content resizes */
+    /** Hosts call it after mount and when the table or its content resizes; handleScroll calls it on scroll */
     syncScrollEdges = () => {
         // probed on first use, which hosts only reach after mount, so SSR never touches CSS
         this.#trackScrollEdges ??= !CSS.supports('container-type', 'scroll-state');
@@ -1159,6 +1168,29 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
      * syncScrollEdges. Removable with the scrollLeft path once Chrome 116, Firefox 159 and Safari 26 are the minimum.
      */
     headerFollowsInCss = () => (this.#headerFollowsInCss ??= CSS.supports('timeline-scope', '--semi-table-body-x'));
+
+    /**
+     * Hosts call it on scroll of the body or the header, only when the event target is the scroller itself. Synced on
+     * the DOM, not state, so a horizontal scroll re-renders nothing.
+     */
+    handleScroll = (target: HTMLElement) => {
+        const head = this.adapter.getHeaderWrapper();
+        const body = this.adapter.getBodyWrapper();
+        if (target === head && body && this.headerFollowsInCss()) {
+            // focus scrolled the clipped header to reveal a cell; the body takes the distance, and the header's
+            // animation follows it
+            body.scrollLeft += target.scrollLeft;
+            target.scrollLeft = 0;
+        } else if (target.scrollLeft !== this.#lastScrollLeft) {
+            if (target === body && head && !this.headerFollowsInCss()) {
+                head.scrollLeft = target.scrollLeft;
+            } else if (target === head && body) {
+                body.scrollLeft = target.scrollLeft;
+            }
+        }
+        this.#lastScrollLeft = target.scrollLeft;
+        this.syncScrollEdges();
+    };
 
     /** Hosts call it after commits and body resizes of a sticky table: the distance the header's animation spans */
     syncHeaderScrollRange = () => {
@@ -1269,62 +1301,46 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
 
     handleSelectRow = (realKey: BaseRowKeyType, selected: boolean, e?: BaseSelectRowEvent) => {
         e?.stopPropagation();
-        if (typeof selected === 'boolean' && realKey != null) {
-            const checkRelation = this.#getCheckRelation();
-            // a related tree checks whole subtrees, so a Shift range has no clear meaning there
-            const native = e?.nativeEvent;
-            const shiftKey = e?.shiftKey ?? (native?.shiftKey || (native?.detail === 0 && this.#spaceShiftKey));
-            this.#spaceShiftKey = false;
-            if (shiftKey && checkRelation !== 'related' && this.#rangeAnchor != null && this.#selectRange(realKey)) {
+        if (typeof selected !== 'boolean' || realKey == null) {
+            return;
+        }
+        const checkRelation = this.#getCheckRelation();
+        // a related tree checks whole subtrees, so a Shift range has no clear meaning there
+        const native = e?.nativeEvent;
+        const shiftKey = e?.shiftKey ?? (native?.shiftKey || (native?.detail === 0 && this.#spaceShiftKey));
+        this.#spaceShiftKey = false;
+        if (shiftKey && checkRelation !== 'related' && this.#rangeAnchor != null && this.#selectRange(realKey)) {
+            return;
+        }
+        this.#rangeAnchor = realKey;
+        this.#rangeResult = null;
+
+        const selectedRowKeys = this.#getSelectedRowKeys();
+        const selectedRow = this.getRecordsByKeys(null, [realKey])[0];
+        let next: BaseRowKeyType[];
+
+        if (checkRelation === 'related') {
+            const halfCheckedRowKeys = [...(this.getState('halfCheckedRowKeys') ?? [])];
+            const checkedKeysSet = new Set(selectedRowKeys.map((key) => String(key)));
+            const halfCheckedKeysSet = new Set(halfCheckedRowKeys.map((key) => String(key)));
+
+            const { checkedKeys, halfCheckedKeys } = this.calcCheckedKeysForSelect(String(realKey), selected, checkedKeysSet, halfCheckedKeysSet);
+
+            const keyEntities = this.getState('keyEntities') ?? {};
+            next = TableFoundation.#restoreRowKeys(checkedKeys, [...selectedRowKeys, realKey], keyEntities);
+            // a controlled selection derives its half-checked rows from the keys the parent passes back
+            this.#commitSelection(next, TableFoundation.#restoreRowKeys(halfCheckedKeys, halfCheckedRowKeys, keyEntities));
+        } else {
+            const index = selectedRowKeys.indexOf(realKey);
+            if (index > -1 === selected) {
                 return;
             }
-            this.#rangeAnchor = realKey;
-            this.#rangeResult = null;
-
-            const selectedRowKeys = this.#getSelectedRowKeys();
-            const halfCheckedRowKeys = [...(this.getState('halfCheckedRowKeys') ?? [])];
-            let foundIdx = -1;
-            const selectedRow = this.getRecordsByKeys(null, [realKey])[0];
-            let selectedRows: BaseIncludeGroupRecord<RecordType>[];
-
-            if (checkRelation === 'related') {
-                const checkedKeysSet = new Set(selectedRowKeys.map((key) => String(key)));
-                const halfCheckedKeysSet = new Set(halfCheckedRowKeys.map((key) => String(key)));
-
-                const { checkedKeys, halfCheckedKeys } = this.calcCheckedKeysForSelect(String(realKey), selected, checkedKeysSet, halfCheckedKeysSet);
-
-                const keyEntities = this.getState('keyEntities') ?? {};
-                const newSelectedRowKeys = TableFoundation.#restoreRowKeys(checkedKeys, [...selectedRowKeys, realKey], keyEntities);
-                const newHalfCheckedRowKeys = TableFoundation.#restoreRowKeys(halfCheckedKeys, halfCheckedRowKeys, keyEntities);
-                selectedRows = this.getRecordsByKeys(null, newSelectedRowKeys);
-
-                // a controlled selection derives its half-checked rows from the keys the parent passes back
-                if (!this.#selectionIsControlled()) {
-                    this.#setSelectedRowKeys(newSelectedRowKeys);
-                    this.#setHalfCheckedRowKeys(newHalfCheckedRowKeys);
-                }
-                this.adapter.notifySelect(selectedRow, selected, selectedRows, e);
-                this.adapter.notifySelectionChange(newSelectedRowKeys, selectedRows);
-            } else {
-                if ((foundIdx = selectedRowKeys.indexOf(realKey)) > -1 && selected === false) {
-                    selectedRowKeys.splice(foundIdx, 1);
-                    selectedRows = this.getRecordsByKeys(null, selectedRowKeys);
-                    if (!this.#selectionIsControlled()) {
-                        this.#setSelectedRowKeys(selectedRowKeys);
-                    }
-                    this.adapter.notifySelect(selectedRow, selected, selectedRows, e);
-                    this.adapter.notifySelectionChange(selectedRowKeys, selectedRows);
-                } else if (!selectedRowKeys.includes(realKey) && selected === true) {
-                    selectedRowKeys.push(realKey);
-                    selectedRows = this.getRecordsByKeys(null, selectedRowKeys);
-                    if (!this.#selectionIsControlled()) {
-                        this.#setSelectedRowKeys(selectedRowKeys);
-                    }
-                    this.adapter.notifySelect(selectedRow, selected, selectedRows, e);
-                    this.adapter.notifySelectionChange(selectedRowKeys, selectedRows);
-                }
-            }
+            next = selected ? [...selectedRowKeys, realKey] : selectedRowKeys.toSpliced(index, 1);
+            this.#commitSelection(next);
         }
+        const selectedRows = this.getRecordsByKeys(null, next);
+        this.adapter.notifySelect(selectedRow, selected, selectedRows, e);
+        this.adapter.notifySelectionChange(next, selectedRows);
     };
 
     handleSelectAllRow = (selected: boolean, e?: Pick<Event, 'stopPropagation'>) => {
@@ -1370,10 +1386,7 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
                 const changedRows = this.getRecordsByKeys(null, getChangedRowKeys(curSelectedRowKeys, selectedRowKeys));
                 const selectedRows = this.getRecordsByKeys(null, selectedRowKeys || []);
 
-                if (!this.#selectionIsControlled()) {
-                    this.#setSelectedRowKeys(selectedRowKeys);
-                    this.#setHalfCheckedRowKeys(newHalfCheckedRowKeys);
-                }
+                this.#commitSelection(selectedRowKeys, newHalfCheckedRowKeys);
                 this.adapter.notifySelectAll(selected, selectedRows, changedRows, e);
                 this.adapter.notifySelectionChange(selectedRowKeys, selectedRows);
             } else {
@@ -1390,9 +1403,7 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
                 const changedRows = this.getRecordsByKeys(null, getChangedRowKeys(curSelectedRowKeys, selectedRowKeys));
                 const selectedRows = this.getRecordsByKeys(null, selectedRowKeys || []);
 
-                if (!this.#selectionIsControlled()) {
-                    this.#setSelectedRowKeys(selectedRowKeys);
-                }
+                this.#commitSelection(selectedRowKeys);
                 this.adapter.notifySelectAll(selected, selectedRows, changedRows, e);
                 this.adapter.notifySelectionChange(selectedRowKeys, selectedRows);
             }
@@ -1462,37 +1473,18 @@ export default class TableFoundation<RecordType, P extends TableBaseProps<Record
 
     // no stopPropagation: it would block an onHeaderCell click handler when the whole title is clickable
     handleSort = ({ dataIndex }: { dataIndex?: string; sortOrder?: BaseSortOrder } = {}) => {
-        let queries = this.getState('queries');
         let curQuery = null;
-
-        queries = [...queries];
-
-        queries.forEach((query, idx, arr) => {
-            if (query.sorter) {
-                const sorterObj = { ...query };
-
-                const stateSortOrder = sorterObj.sortOrder;
-                const defaultSortOrder = sorterObj.defaultSortOrder ?? false;
-                let querySortOrder = TableFoundation.isSortOrderValid(stateSortOrder) ? stateSortOrder : defaultSortOrder;
-
-                if (dataIndex && dataIndex === sorterObj.dataIndex) {
-                    if (querySortOrder === strings.SORT_DIRECTIONS[0]) {
-                        querySortOrder = strings.SORT_DIRECTIONS[1];
-                    } else if (querySortOrder === strings.SORT_DIRECTIONS[1]) {
-                        querySortOrder = false;
-                    } else {
-                        querySortOrder = strings.SORT_DIRECTIONS[0];
-                    }
-                } else {
-                    querySortOrder = false;
-                }
-
-                arr[idx] = { ...sorterObj, sortOrder: querySortOrder };
-
-                if (dataIndex === sorterObj.dataIndex) {
-                    curQuery = arr[idx];
-                }
+        const queries = this.getState('queries').map((query) => {
+            if (!query.sorter) {
+                return query;
             }
+            const current = TableFoundation.isSortOrderValid(query.sortOrder) ? query.sortOrder : (query.defaultSortOrder ?? false);
+            const next = getNextSortOrder(current);
+            const sorted = { ...query, sortOrder: dataIndex && dataIndex === query.dataIndex ? (next === 'cancelSort' ? false : next) : false };
+            if (dataIndex === query.dataIndex) {
+                curQuery = sorted;
+            }
+            return sorted;
         });
 
         // onChange reports the pagination and filters from before this sort

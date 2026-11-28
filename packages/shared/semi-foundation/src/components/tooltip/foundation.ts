@@ -732,7 +732,6 @@ export default class Tooltip<P extends TooltipBaseProps = TooltipBaseProps> exte
                 position: placement,
                 triggerRect,
                 wrapperRect: popupSize,
-                containerRect: { left: 0, top: 0, right: viewport.width, bottom: viewport.height },
                 viewport,
                 spacing: this.getProp('spacing') ?? numbers.SPACING,
                 margin: { marginTop: this.#insetTop, marginRight: 0, marginBottom: 0, marginLeft: 0 },

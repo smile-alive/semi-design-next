@@ -120,13 +120,6 @@ function renderIcon(type: 'child' | 'tick' | 'loading' | 'empty', part: IconPart
     }
 }
 
-function clickItem(e: React.MouseEvent, item: Entity | Data, onItemClick: CascaderItemProps['onItemClick']) {
-    if (item.data.disabled || ('disabled' in item && item.disabled)) {
-        return;
-    }
-    onItemClick(e, item);
-}
-
 function checkItem(e: CheckboxEvent, item: Entity | Data, onItemCheckboxClick: CascaderItemProps['onItemCheckboxClick']) {
     e.stopPropagation();
     e.nativeEvent?.stopImmediatePropagation?.();
@@ -176,7 +169,7 @@ const TreeOption = memo(function TreeOption({ id, item, level, posinset, setsize
             aria-posinset={posinset}
             aria-setsize={setsize}
             role="treeitem"
-            onClick={(e) => clickItem(e, item, onItemClick)}
+            onClick={(e) => onItemClick(e, item)}
             onMouseEnter={(e) => {
                 if (!disabled && showNext === strings.SHOW_NEXT_BY_HOVER) {
                     onItemHover(e, item);
@@ -249,7 +242,7 @@ export default function Item({
         );
         // the virtual row's position must win over the caller's style
         const rowStyle = { ...styles?.item, ...style };
-        const onItemClickInList = (e: React.MouseEvent) => clickItem(e, item, onItemClick);
+        const onItemClickInList = (e: React.MouseEvent) => onItemClick(e, item);
         const onCheck = (e: CheckboxEvent) => checkItem(e, item, onItemCheckboxClick);
         const optionAria = {
             id: optionId(key),

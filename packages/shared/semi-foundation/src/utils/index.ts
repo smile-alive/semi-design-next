@@ -28,6 +28,7 @@ export * from './pointer';
 export * from './pointer-grace';
 export * from './scroll-lock';
 export { default as shallowEqualObjects } from './shallow-equal-objects';
+export * from './smart-align';
 export * from './supports';
 export * from './tween';
 export * from './type';

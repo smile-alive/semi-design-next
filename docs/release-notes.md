@@ -212,6 +212,7 @@
 - Vue：`prefix`、`suffix`、`insetLabel`、`clearIcon`、`addonBefore`、`addonAfter` 改为同名插槽；`class`、`style` 落在外层 `.semi-input-number`，其余属性落在原生 input。
 - Solid：`ref` 是 `.semi-input-number` 根元素，其 `focus()`、`blur()` 作用于原生 input，`focus()` 套用 `preventScroll` 属性；原生 input 用 `inputRef` 取得，不提供 `InputNumberHandle`。`onUpClick`、`onDownClick` 的 `e` 为原生 `PointerEvent`，长按连发期间沿用开始按下的那次事件；`onFocus`、`onBlur` 为原生 `FocusEvent`。
 - Svelte：`value` 可绑定，没有 `defaultValue`；回调为 `onChange`、`onNumberChange`、`onUpClick`、`onDownClick`、`onFocus`、`onBlur`、`onKeyDown`。
+- 破坏性（深路径导入）：foundation `components/input-number/foundation` 的 protected 方法 `doParse(value, { checkPrec, adjustPrec, clampToRange })`、`doFormat(value, { adjustPrec, forDisplay })` 改用选项对象，`doParse` 的三个选项默认 `false`，`doFormat` 的 `adjustPrec` 默认 `true`。
 - Svelte：`prefix`、`suffix`、`insetLabel`、`clearIcon`、`addonBefore`、`addonAfter` 是 snippet；实例方法经 `bind:this` 调用：`focus(options)`、`blur`、`select`、`setSelectionRange`、`getInput()`、`getNativeElement()`；未声明属性落到原生 input，`class`、`style` 落到 `.semi-input-number` 外层；放在 InputGroup 里时跟随分组的 `size`、`disabled`。
 
 ### DatePicker
@@ -289,6 +290,7 @@
 - Svelte：Popover 触发器写法同 Tooltip，可聚焦触发器用 `child` snippet 展开 `props`，不传时包进 Tooltip 的 span；内容用 `content({ initialFocusRef })` snippet；`visible` 可绑定，配 `onVisibleChange`，没有 `defaultVisible`；对话框名称键为 `'aria-label'`、`'aria-labelledby'`、`'aria-describedby'`；`class`、`style` 落在弹层上，`style` 只接受字符串，未传 `arrowStyle` 时箭头颜色读 `style` 里的 `background-color`、`border-color`；`focusTrigger()`、`rePosition()` 经 `bind:this` 调用；箭头 svg 带 `aria-hidden="true"`。
 - 行为变化：`guardFocus` 的 Tab 环由 FocusTrapHandle 处理，焦点停在弹层容器本身时按 Tab 也被圈住；`guardFocus` 每次打开读取一次，打开期间修改要到下次打开才生效。`mouseLeaveDelay` 小于 `mouseEnterDelay` 的警告统一按 `(mouseLeaveDelay ?? 0) < (mouseEnterDelay ?? 0)` 判断，两个延时变化时重新检查。
 - 行为变化：Vue、Solid、Svelte 的弹层在 KeepAlive 激活、`<Activity>` 重新显示时也会重新检查指针是否仍在触发器上（React 原本如此）；Vue KeepAlive 失活时释放弹层的 layer。
+- 破坏性（深路径导入）：foundation `components/tooltip/adjust-position` 的 `adjustPosition` 删除 `containerRect` 输入，只按视口判断是否翻转。
 - React：Server Component 中 Tooltip、Popover、Dropdown 包着的元素在 dev 下以 lazy 形态到达浏览器时，照常作为触发器，不再多包一层 `semi-tooltip-trigger-wrapper`，hydration 不再报不一致。
 
 ### Modal、SideSheet
@@ -347,6 +349,7 @@
 - React：`onFilterDropdownVisibleChange` 传入非函数的非空值时抛 TypeError（原来先判断是否为函数）。
 - 可访问性：表体内容超出可视区时可用键盘聚焦滚动（`tabindex="0"`，原来只有设了 `scroll.y` 才可聚焦）；不拆分表头的表格，表体在可滚动时带 `role="group"` 与语言包 `Table.scrollRegion` 名称；固定表头、虚拟化时滚动容器在 `role="table"` 内，只可聚焦，不加角色和名称。标题为空的列在表头单元格内渲染视觉隐藏的 `Table.untitledColumn` 文本（类名 `semi-table-column-untitled`）。只剩图标的排序按钮（`useFullRender` 时标题函数拿到的排序器、标题为空的可排序列）以下一次排序动作（`Table.ascend`、`Table.descend`、`Table.cancelSort`）命名，四个框架一致。
 - 每个叶子列都声明数值 `width` 时，表头与表体的 table 带 `min-width`（列宽之和），WebKit 不再把 `table-layout: auto` 的表格压到容器宽度、按比例缩小各列。
+- 破坏性（深路径导入）：foundation `components/table/foundation` 的 `TableAdapter` 新增必填的 `getHeaderWrapper()`，表头与表体的横向滚动同步由 `TableFoundation.handleScroll(target)` 处理；`components/table/utils` 的 `getRecordKey` 签名改为 `(record, rowKey)` 泛型。
 - 破坏性（类型）：React、Solid 的 `VirtualizedOnScrollArgs.scrollOffset` 改为必填；`OnFilter` 首参名改为 `value`。
 
 ### Checkbox、Switch
@@ -1003,6 +1006,7 @@
 - Vue、Solid：回调与插槽参数里的选项对象不再带框架层的 `_slot`（Vue 的分组标题不再带 `_labelSlot`）。已选项的插槽内容按 `value` 从当前选项中取，已选项不在当前选项里（远程搜索换了 `optionList`）时显示它的 `label`。
 - Solid：破坏性（类型）：`OptionGroupProps` 去掉索引签名，改为组标题 `div` 的原生属性。`inputProps` 里的 JSX（如 Input 的 `prefix`）只在输入框渲染时创建一次，不再每次读取都新建节点。
 - React 破坏性（类型）：`select` 深路径导出的 `optionRenderProps` 改名 `OptionRenderProps`、`virtualListProps` 改名 `VirtualizeProps`；包根的 `SelectOptionRenderProps` 不变。
+- 破坏性（深路径导入）：foundation `components/select/foundation` 的 `focus(openDropdown = true)` 只保留是否打开下拉这一个参数，`open()` 不再接受参数。
 
 ### Form
 
