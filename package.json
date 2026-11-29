@@ -8,7 +8,7 @@
         "prepare": "vp config --no-agent",
         "lint": "vp run lint:rules && vp run lint:code && vp run lint:style && vp run lint:docs && vp run lint:react && vp run lint:vue && vp run lint:svelte",
         "lint:rules": "vp run lint:scopes && vp run lint:private && vp run lint:layers && vp run lint:scss-variables && vp run lint:click-outside",
-        "lint:code": "vp lint --deny-warnings",
+        "lint:code": "vp lint --deny-warnings --format default",
         "lint:docs": "vp run semi-website#lint:mdx",
         "lint:react": "node website/scripts/lint-compiler.react.ts",
         "lint:vue": "eslint --config eslint.config.ts '**/*.vue' --max-warnings 0 && node scripts/lint-templates.vue.ts",
