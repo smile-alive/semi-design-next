@@ -40,7 +40,7 @@ function scanContextReaders() {
         // Not gitFiles: spawning git from the oxlint process fails with ENOMEM on CI runners, since fork has to account
         // for oxlint's large address space; cwd is the repo root because oxlint runs from wherever it was started
         fs
-            .globSync(['packages/*/src/**/*.{ts,tsx}', 'packages/*/*/src/**/*.{ts,tsx}'], { cwd: root })
+            .globSync('packages/{*,*/*}/src/**/*.{ts,tsx}', { cwd: root })
             .filter((file) => !file.includes('/__tests__/'))
             .flatMap((file) => {
                 const source = fs.readFileSync(path.join(root, file), 'utf8');
