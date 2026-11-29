@@ -31,8 +31,8 @@ coverage
 !.vscode/extensions.json
 
 # Claude Code: agent worktrees and personal settings
-.claude/worktrees/
-.claude/settings.local.json
+.claude/*
+!.claude/skills
 
 # audit write-ups are one-off working papers, read locally and deleted afterwards
 docs/audit/

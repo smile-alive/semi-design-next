@@ -99,10 +99,9 @@ export default defineConfig({
         },
     },
     staged: {
-        // *.d.ts files and host fixture apps are lint-ignored, so a commit touching only them must not fail on "no files to lint"
+        // lint-staged runs different globs concurrently, so each file's fixers share one glob and run in order
         '*.{js,jsx,ts,tsx,mjs,cjs}': ['vp lint --fix --deny-warnings --no-error-on-unmatched-pattern', 'vp fmt'],
-        '*.vue': ['vp lint --fix --deny-warnings --no-error-on-unmatched-pattern', 'eslint --fix --max-warnings 0 --no-warn-ignored', 'vp fmt'],
-        '*.svelte': ['vp lint --fix --deny-warnings --no-error-on-unmatched-pattern', 'eslint --fix --max-warnings 0 --no-warn-ignored', 'vp fmt'],
+        '*.{vue,svelte}': ['vp lint --fix --deny-warnings --no-error-on-unmatched-pattern', 'eslint --fix --max-warnings 0 --no-warn-ignored', 'vp fmt'],
         '*.{scss,css}': ['stylelint --fix --max-warnings 0', 'vp fmt'],
         '*.astro': 'stylelint --fix --max-warnings 0',
         // oxfmt ignores pnpm-lock.yaml, so a commit touching only it must not fail on "no target file"
