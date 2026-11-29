@@ -2,6 +2,8 @@ import type { OxlintConfig, OxlintOverride } from 'vite-plus/lint';
 
 export const baseLint = {
     plugins: ['typescript', 'unicorn', 'oxc', 'import', 'vitest'],
+    // Resolved from the root vite.config.ts
+    jsPlugins: ['./lint/plugin/index.ts'],
     // A prototype method passed as a value loses `this` (`this.#x` throws); also unhandled promises
     options: { typeAware: true },
     categories: {
@@ -20,8 +22,9 @@ export const baseLint = {
         // signature needs but the body ignores is named with a leading underscore
         'no-unused-vars': ['error', { ignoreRestSiblings: true, args: 'all', argsIgnorePattern: '^_', caughtErrors: 'none' }],
         'typescript/no-this-alias': 'off',
-        // Other member order is checked by `pnpm lint:class-order`
+        // Other member order is checked by semi/class-order
         'grouped-accessor-pairs': 'error',
+        'semi/class-order': 'error',
         'vitest/expect-expect': ['error', { assertFunctionNames: ['expect', 'expect*', 'expect*.*'] }],
         'no-array-constructor': 'error',
         'no-var': 'error',
@@ -48,7 +51,7 @@ export const typescriptRules = {
     'typescript/no-empty-object-type': ['error', { allowInterfaces: 'always' }],
     'typescript/no-unsafe-function-type': 'error',
     // Classes use JS `#` for private members and TS only for what JS lacks (`protected`, types);
-    // `pnpm lint:private` rejects the `private` keyword, which this rule cannot express
+    // semi/class-order rejects the `private` keyword, which this rule cannot express
     'typescript/explicit-member-accessibility': ['error', { accessibility: 'no-public' }],
     'typescript/parameter-properties': 'error',
     'typescript/no-require-imports': 'error',

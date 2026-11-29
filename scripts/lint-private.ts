@@ -1,15 +1,13 @@
-// Enforces source rules oxlint has no rule for: TS `private`, icon onClick, Vue JSX pragma, AI-to-UI imports, infrastructure entry imports.
+// Enforces source rules oxlint has no rule for: icon onClick, Vue JSX pragma, AI-to-UI imports, infrastructure entry imports.
 // Usage: node scripts/lint-private.ts
-// Output: git grep matches on stdout and one `file:line: message` per violation on stderr, exit code 1 on any violation.
-// 1. Classes use JS `#` for private members, so the TS `private` keyword is rejected.
-// 2. Icons render a non-focusable span, so a bare `onClick` is invisible to jsx-a11y and keyboard users: it needs
+// Output: one `file:line: message` per violation on stderr, exit code 1 on any violation.
+// 1. Icons render a non-focusable span, so a bare `onClick` is invisible to jsx-a11y and keyboard users: it needs
 //    `role="button"` and `tabIndex`, or belongs on a Button.
-// 3. Vue .tsx files start with the `@jsxImportSource vue` pragma: the website's plugin-react sets a global React
+// 2. Vue .tsx files start with the `@jsxImportSource vue` pragma: the website's plugin-react sets a global React
 //    importSource that only the per-file pragma overrides, and no lint sees the runtime import the compiler injects.
-// 4. An AI package imports its UI package only by a subpath the UI package publishes: the root entry pulls in every component.
-// 5. Files inside an infrastructure directory never import a directory entry (their own or a sibling's): entries
+// 3. An AI package imports its UI package only by a subpath the UI package publishes: the root entry pulls in every component.
+// 4. Files inside an infrastructure directory never import a directory entry (their own or a sibling's): entries
 //    re-export the whole directory, so such an import forms a cycle.
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseSync, Visitor } from 'vite/rolldown/utils';
@@ -20,15 +18,6 @@ import { gitFiles } from './lib/git-files.ts';
 const iconOnClickExemptions: Record<string, string | string[]> = Object.assign({}, ...frameworks.map((framework) => framework.iconOnClickExemptions));
 
 const isTest = (file: string) => file.includes('/__tests__/');
-
-function tsPrivateFailed() {
-    const { status } = spawnSync('git', ['grep', '--untracked', '-nE', '^[[:space:]]*private[[:space:]]', '--', '*.ts', '*.tsx', '*.vue', '*.svelte', ':!legacy'], {
-        stdio: 'inherit',
-    });
-    // git grep exits 1 when nothing matches; anything else is a match (0) or a git error
-    if (status === 0) console.error('Use a `#` private member instead of the TS `private` keyword.');
-    return status !== 1;
-}
 
 const checkVuePragma = (tsxFiles: string[]) =>
     tsxFiles
@@ -126,11 +115,10 @@ function checkIconOnClick(file: string) {
 
 function main() {
     const tsxFiles = gitFiles('*.tsx', ':!legacy');
-    const privateFailed = tsPrivateFailed();
     const errors = [...checkVuePragma(tsxFiles), ...checkAiSubpaths(), ...checkInfraEntryImports(), ...tsxFiles.flatMap(checkIconOnClick)];
 
     for (const error of errors) console.error(error);
-    if (privateFailed || errors.length) process.exitCode = 1;
+    if (errors.length) process.exitCode = 1;
 }
 
 if (import.meta.main) main();

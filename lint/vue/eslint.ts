@@ -37,6 +37,8 @@ export function vueEslint(overlappingRules: Linter.Config[]) {
                 'vue/no-template-target-blank': 'error',
                 'vue/padding-line-between-blocks': 'error',
                 'vue/block-order': ['error', { order: ['script', 'template'] }],
+                // semi/component-order orders every script block as a <script setup>
+                'vue/component-api-style': ['error', ['script-setup']],
                 'vue/prefer-define-options': 'error',
                 'vue/define-props-declaration': 'error',
                 'vue/define-emits-declaration': 'error',

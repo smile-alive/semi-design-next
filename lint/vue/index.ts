@@ -1,4 +1,5 @@
 import { typescriptRules } from '../base.ts';
+import { componentOrderOverrides } from '../component-order.ts';
 import { frameworkFiles, frameworkSpecifiers, type FrameworkLint } from '../framework.ts';
 import { jsxA11yRules } from '../jsx-a11y.ts';
 import { vueComponentOrder } from './component-order.ts';
@@ -33,8 +34,8 @@ export const vue: FrameworkLint = {
                 'vue/no-reserved-component-names': 'off',
             },
         },
+        ...componentOrderOverrides(vueComponentOrder),
     ],
     exemptions: vueExemptions,
-    componentOrder: vueComponentOrder,
     typecheck: 'vue-tsc',
 };

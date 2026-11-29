@@ -157,15 +157,16 @@ export default function Nav(rawProps: NavProps) {
     const itemKeysMap = createMemo(() => NavigationFoundation.getFormattedItems({ items: itemsSource() }, tree()).itemKeysMap);
     const derived = createMemo(() => NavigationFoundation.deriveView(foundationProps, state(), itemKeysMap()));
 
-    // one memo per field, so a reader of one field (NavView) is not notified by changes of the others
+    // one memo per field of derived (this one and the three after the signal), so a reader of one field (NavView) is not
+    // notified by changes of the others
     const isCollapsed = createMemo(() => derived().isCollapsed);
-    const openKeysIsControlled = createMemo(() => derived().openKeysIsControlled);
-    const openKeys = createMemo(() => derived().openKeys);
-    const selectedKeys = createMemo(() => derived().selectedKeys);
 
     // texts remount on collapse, so they fade in only while the width animates
     const [settledCollapsed, setSettledCollapsed] = createSignal(untrack(isCollapsed));
 
+    const openKeysIsControlled = createMemo(() => derived().openKeysIsControlled);
+    const openKeys = createMemo(() => derived().openKeys);
+    const selectedKeys = createMemo(() => derived().selectedKeys);
     const headerContent = children(() => local.header as JSX.Element);
     const footerContent = children(() => local.footer as JSX.Element);
     const headerSlot = createMemo(() => slotProps<NavHeaderProps>(headerContent(), NAV_HEADER));

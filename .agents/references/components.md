@@ -8,7 +8,7 @@
 
 ## 组件内语句顺序
 
-各框架的组件体按同一套分组排列，由 `pnpm lint:component-order` 检查，`pnpm lint:component-order --fix` 自动排序。每组包含哪些框架调用，以本框架 `lint/<框架>/component-order.ts` 的 `calls` 为准：
+各框架的组件体按同一套分组排列，由 lint 的 `semi/component-order` 检查，`pnpm lint:fix` 自动排序。每组包含哪些框架调用，以本框架 `lint/<框架>/component-order.ts` 的 `calls` 为准：
 
 1. 导入、类型声明（类型声明放在组件输入之前）
 2. 组件输入：默认值、props 的声明与合并、未声明属性与插槽的读取
@@ -24,7 +24,7 @@
 12. 返回渲染结果的语句（函数式组件的 `return`）
 
 - 组间空一行；事件处理与内部函数之间一律空一行；其他多行语句（watch、effect、生命周期回调、多行对象）前后各空一行；同组的其他单行语句连续写；前导注释前空一行，一条注释可以说明紧随其后的几条单行语句。
-- 依赖优先于分组：语句不排到它读取的绑定之前，函数体内的读取和经其他绑定的间接读取都算（setup 与渲染期可能立即调用这些函数）。所以 `provideXxxContext({ select: handleSelect })` 排在 `handleSelect` 之后，读取渲染函数的派生值排在该函数之后。
+- 依赖优先于分组：语句不排到它读取的绑定之前，函数体内的读取和经其他绑定的间接读取都算（setup 与渲染期可能立即调用这些函数），被内层同名绑定遮蔽的名字不算。所以 `provideXxxContext({ select: handleSelect })` 排在 `handleSelect` 之后，读取渲染函数的派生值排在该函数之后。
 - 注册类调用保持相对顺序：同一队列的注册调用（如 watch 之间、生命周期钩子之间、effect 之间）不互换；队列划分见各框架文件。`useFoundation`、`useId` 和其他 composable 可能注册任何一类，与所有注册类调用保持原顺序（observer 类 composable 排在给目标赋值的生命周期钩子之后，见各框架文件）。
 - 没有归类的语句（`if`、`for`、赋值、`'use no memo'` 指令、提前 `return`、`await`）是屏障，其他语句不跨过它们。
 - 新增的 hook 或 composable 若属于 3 至 11 组中的其他组，登记在本框架 `lint/<框架>/component-order.ts` 的 `calls`，Semi 宿主函数登记在 `lint/component-order.ts` 的 `semiCalls`；未登记的 `use*` 按 composable 处理。

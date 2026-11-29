@@ -90,10 +90,6 @@ export default function ImagePreview(rawProps: PreviewProps) {
     const lazyTargets = createMemo(() => (local.lazyLoad && state().images.length && group ? [...group.querySelectorAll(`.${prefixCls}-img`)] : []));
     const view = createMemo(() => ({ lazyLoad: local.lazyLoad, titles: list().titles, alts: list().alts, setDownloadName: local.setDownloadName }));
 
-    const currentIndex = () => (local.currentIndex === undefined ? state().currentIndex : local.currentIndex);
-
-    const visible = () => (local.visible === undefined ? state().visible : local.visible);
-
     const context: PreviewContextValue = {
         view,
         setCurrentIndex: foundation.handleCurrentIndexChange,
@@ -101,6 +97,10 @@ export default function ImagePreview(rawProps: PreviewProps) {
         unregisterImage: foundation.unregisterImage,
         openImage: foundation.openImage,
     };
+
+    const currentIndex = () => (local.currentIndex === undefined ? state().currentIndex : local.currentIndex);
+
+    const visible = () => (local.visible === undefined ? state().visible : local.visible);
 
     // The viewport is the root: a non-scrolling group element as root would intersect all of its own images
     useIntersectionObserver(lazyTargets, loadLazyImages, () => ({ root: null, rootMargin: local.lazyLoadMargin }));

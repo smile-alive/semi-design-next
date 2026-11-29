@@ -267,8 +267,6 @@ export default function TimePicker(rawProps: TimePickerProps) {
         })
     );
 
-    const open = () => TimePickerFoundation.isPanelShown(props, state());
-
     const triggerRenderProps: TimePickerTriggerRenderProps = {
         get disabled() {
             return Boolean(local.disabled);
@@ -285,6 +283,8 @@ export default function TimePicker(rawProps: TimePickerProps) {
         componentProps: componentProps as Omit<TimePickerProps, 'ref'>,
         onChange: foundation.handleInputChange,
     };
+
+    const open = () => TimePickerFoundation.isPanelShown(props, state());
 
     const isRange = () => local.type === strings.TYPE_TIME_RANGE_PICKER;
 

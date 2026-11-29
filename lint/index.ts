@@ -25,6 +25,7 @@ export const lintConfig = {
     overrides: [
         ...baseOverrides,
         ...frameworks.flatMap((framework) => framework.overrides),
+        { files: ['**/__tests__/**'], rules: { 'semi/component-order': 'off' } },
         ...boundaryOverrides(frameworks),
         // Last, so an exemption wins over every rule that matches its files
         ...exemptions.map((exemption) => exemptionOverride(exemption)),

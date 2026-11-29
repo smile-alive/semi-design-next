@@ -7,7 +7,7 @@
     "scripts": {
         "prepare": "vp config --no-agent",
         "lint": "pnpm run lint:rules && pnpm run lint:code && pnpm run lint:style && pnpm run lint:docs && pnpm run lint:react && pnpm run lint:vue && pnpm run lint:svelte",
-        "lint:rules": "pnpm run lint:scopes && pnpm run lint:private && pnpm run lint:layers && pnpm run lint:class-order && pnpm run lint:component-order && pnpm run lint:scss-variables && pnpm run lint:click-outside",
+        "lint:rules": "pnpm run lint:scopes && pnpm run lint:private && pnpm run lint:layers && pnpm run lint:scss-variables && pnpm run lint:click-outside",
         "lint:code": "vp lint --deny-warnings",
         "lint:docs": "vp run semi-website#lint:mdx",
         "lint:react": "node website/scripts/lint-compiler.react.ts",
@@ -16,8 +16,6 @@
         "lint:scopes": "node scripts/lint-scopes.ts",
         "lint:private": "node scripts/lint-private.ts",
         "lint:layers": "node scripts/lint-layers.ts",
-        "lint:class-order": "node scripts/lint-class-order.ts",
-        "lint:component-order": "node scripts/lint-component-order.ts",
         "lint:scss-variables": "node scripts/lint-scss-variables.ts",
         "lint:click-outside": "node scripts/lint-click-outside.ts",
         "lint:style": "stylelint --config stylelint.config.ts '**/*.{scss,css,astro}' '!tmp/**' --max-warnings 0",

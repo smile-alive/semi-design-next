@@ -17,6 +17,7 @@ export function svelteEslint(overlappingRules: Linter.Config[]): Linter.Config[]
             plugins: { semi: { rules: { 'template-ternary': templateTernary } } },
             rules: {
                 'semi/template-ternary': 'error',
+                'svelte/block-lang': ['error', { script: 'ts' }],
                 // Core no-unused-vars counts the parameters of a function type as unused; svelte-check's noUnusedParameters checks them
                 'no-unused-vars': ['error', { ignoreRestSiblings: true, args: 'none', caughtErrors: 'none' }],
                 // Sorts only between spreads (needs the patch in pnpm-workspace.yaml): a spread's position decides what it overrides.

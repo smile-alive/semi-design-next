@@ -47,8 +47,6 @@ function BreadcrumbItem(props: BreadcrumbItemProps) {
 
     let inner: React.ReactNode;
 
-    const { classNames: parentClassNames, styles: parentStyles } = context;
-
     const [foundation] = useFoundation<Foundation, Adapter, BreadcrumbItemProps, object, BreadContextType>(
         BreadcrumbItemFoundation,
         props,
@@ -61,6 +59,7 @@ function BreadcrumbItem(props: BreadcrumbItemProps) {
         context
     );
 
+    const { classNames: parentClassNames, styles: parentStyles } = context;
     const { compact } = context;
 
     let iconNode = fitNavIcon(icon, compact ? 'small' : 'default', clsx(`${clsPrefix}-item-icon`, parentClassNames?.itemIcon, classNames?.icon));
