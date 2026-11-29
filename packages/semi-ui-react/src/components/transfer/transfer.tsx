@@ -347,9 +347,8 @@ export default function Transfer(rawProps: TransferProps) {
     };
 
     const renderHeader = (headerConfig: HeaderConfig) => {
-        const { totalContent, allContent, onAllClick, num, showButton, side } = headerConfig;
+        const { totalContent, allContent, onAllClick, num, showButton, side, allChecked, leafOnlyNum } = headerConfig;
         if (side === 'left' && typeof renderSourceHeader === 'function') {
-            const { allChecked, leafOnlyNum } = headerConfig;
             return renderSourceHeader({ num, showButton, allChecked, onAllClick, leafOnlyNum });
         }
         if (side === 'right' && typeof renderSelectedHeader === 'function') {

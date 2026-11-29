@@ -28,7 +28,7 @@ function TreeNode(props: TreeNodeProps): React.ReactNode {
     // a double-click expands, so clicks right after the first do not select again
     const [debouncedSelect] = useState(() => debounce((select: () => void) => select(), 500, { edges: ['leading'] }));
 
-    const { classNames, styles } = context;
+    const { classNames, styles, multiple, draggable, renderFullLabel, dragOverNodeKey, dropPosition, labelEllipsis, loadData, treeDisabled, treeIcon, directory, renderLabel, expandAction } = context;
 
     useEffect(() => () => debouncedSelect.cancel(), [debouncedSelect]);
 
@@ -42,7 +42,6 @@ function TreeNode(props: TreeNodeProps): React.ReactNode {
         );
     }
 
-    const { multiple, draggable, renderFullLabel, dragOverNodeKey, dropPosition, labelEllipsis, loadData, treeDisabled, treeIcon, directory, renderLabel, expandAction } = context;
     const isLeaf = isTreeNodeLeaf(props, loadData);
     const disabled = Boolean(treeDisabled || disabledProp);
     const rowFlags = { disabled, focused, draggable, labelEllipsis: Boolean(labelEllipsis), fullLabel: Boolean(renderFullLabel), dragOverNodeKey, dropPosition };

@@ -64,8 +64,7 @@ function renderDropdown(props: RenderDropdownProps, nestedElem: React.ReactNode,
                         };
 
                         const checked = displayValue.includes(filter.value);
-                        const { text } = filter;
-                        const { value } = filter;
+                        const { text, value } = filter;
                         const key = `${level}_${index}`;
 
                         const dropdownItem =

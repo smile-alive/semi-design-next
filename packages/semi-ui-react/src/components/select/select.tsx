@@ -407,8 +407,7 @@ function Select(rawProps: SelectBodyProps) {
     // inputProps may carry a ref, which must not take the handle the foundation focuses
     const triggerInputRef = useMergedRef(inputRef, props.inputProps?.ref);
     const dropdownSearchRef = useMergedRef(dropdownInputRef, props.inputProps?.ref);
-    const { isOpen } = state;
-    const { selections, inputValue, isFocus, showInput, focusIndex, options, overflowItemCount } = state;
+    const { isOpen, selections, inputValue, isFocus, showInput, focusIndex, options, overflowItemCount } = state;
 
     // only a keyword change is deferred; clicks and arrow keys paint with the live state
     const lagOptions = useDeferredValue(options);

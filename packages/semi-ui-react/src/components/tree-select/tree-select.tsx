@@ -357,12 +357,11 @@ export default function TreeSelect<T extends TreeSelectNodeValue = TreeSelectNod
     // only a keyword change is deferred; clicks, expansion and arrow keys paint with the live state
     const deferredView = useDeferredValue(view);
     const listView = deferredView.inputValue === view.inputValue ? view : deferredView;
-    const { isOpen, isFocus } = view;
+    const { isOpen, isFocus, inputValue, inputTriggerFocus, keyEntities } = view;
 
     // blur comes from a click outside, so it is listened to while focused; while open the Popover reports it
     const markPressInside = useClickOutside([triggerRef, optionContainerEl], foundation.handleClickOutside, isFocus && !isOpen);
 
-    const { inputValue, inputTriggerFocus, keyEntities } = view;
     const { flattenNodes, filteredKeys, motionKeys, motionType, inputValue: listInputValue } = listView;
     const isTriggerPositionSearch = Boolean(filterTreeNode) && searchPosition === strings.SEARCH_POSITION_TRIGGER;
     const isDropdownPositionSearch = searchPosition === strings.SEARCH_POSITION_DROPDOWN;
