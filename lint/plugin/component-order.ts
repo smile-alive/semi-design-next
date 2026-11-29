@@ -10,7 +10,6 @@ import path from 'node:path';
 import { defineRule, type Variable } from 'vite-plus/lint/plugins';
 import { parseSync } from 'vite/rolldown/utils';
 import { children, endWithTrailingComments, type Node, type Span } from '../../scripts/lib/ast.ts';
-import { gitFiles } from '../../scripts/lib/git-files.ts';
 import { root } from '../../scripts/lib/paths.ts';
 import { type Calls, type ComponentOrderOptions, type Group, GROUPS, type Sequence } from '../component-order.ts';
 
@@ -38,10 +37,12 @@ function calleeName(call: Node): string | undefined {
 // `const [XxxContext, useXxx] = createContext(...)` names context readers that do not end in `Context`
 function scanContextReaders() {
     return new Set(
-        gitFiles('packages/*/src/*.ts', 'packages/*/src/*.tsx')
+        // Not gitFiles: spawning git from the oxlint process fails with ENOMEM on CI runners, since fork has to account
+        // for oxlint's large address space; cwd is the repo root because oxlint runs from wherever it was started
+        fs
+            .globSync(['packages/*/src/**/*.{ts,tsx}', 'packages/*/*/src/**/*.{ts,tsx}'], { cwd: root })
             .filter((file) => !file.includes('/__tests__/'))
             .flatMap((file) => {
-                // oxlint runs from wherever it was started, and gitFiles paths are relative to the repo root
                 const source = fs.readFileSync(path.join(root, file), 'utf8');
                 if (!source.includes('createContext')) return [];
                 const { program, errors } = parseSync(file, source);
