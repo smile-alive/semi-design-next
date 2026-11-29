@@ -394,6 +394,7 @@
 
     // With expandedKeys controlled, a search hit renders without the animated group
     const searchTargetIsDeep = $derived(foundationProps.expandedKeys !== undefined && motionExpand && view.motionKeys.size === 0 && view.filteredKeys.size > 0);
+    const singleText = $derived(TreeSelectFoundation.getRenderTextInSingle(foundationProps, view));
 
     setTreeContext({
         get treeDisabled() {
@@ -440,8 +441,6 @@
         onClear: (event) => handleClear(event),
         onRemove: foundation.removeTag,
     });
-
-    const singleText = $derived(TreeSelectFoundation.getRenderTextInSingle(foundationProps, view));
 
     // a number label 0 is text too
     const singleShown = $derived(Boolean(singleItem) && (Boolean(selectedItem) || (singleText != null && singleText !== '')));

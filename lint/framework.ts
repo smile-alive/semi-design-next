@@ -1,5 +1,4 @@
 import type { OxlintOverride } from 'vite-plus/lint';
-import type { ComponentOrder } from './component-order.ts';
 
 // Rules turned off per file; each entry says why the flagged code must stay. List only rules that report there;
 // drop an exemption once the file no longer errors.
@@ -19,7 +18,6 @@ export interface FrameworkLint {
     // Overrides for parts of the framework's files; `pnpm lint:scopes` fails when one reaches outside them
     overrides: OxlintOverride[];
     exemptions: Exemption[];
-    componentOrder: ComponentOrder;
     // Icons whose onClick is a pointer shortcut for a keyboard path elsewhere, keyed by file (lint-private)
     iconOnClickExemptions?: Record<string, string | string[]>;
     // Type checker for this framework's tsconfigs, matched by the naming rule; tsc when absent

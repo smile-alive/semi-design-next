@@ -44,13 +44,7 @@ export const vueComponentOrder: ComponentOrder = {
         defineExpose: ['expose'],
     },
     targets: [
-        {
-            kind: 'script-setup',
-            pathspecs: ['packages/semi-ui-vue/src/*.vue', 'packages/semi-ai-vue/src/*.vue'],
-        },
-        {
-            kind: 'composables',
-            pathspecs: ['packages/semi-ui-vue/src/*.ts', 'packages/semi-ui-vue/src/*.tsx', 'packages/semi-ai-vue/src/*.ts', 'packages/semi-ai-vue/src/*.tsx'],
-        },
+        { kind: 'script', files: ['packages/{semi-ui-vue,semi-ai-vue}/src/**/*.vue'] },
+        { kind: 'composables', files: ['packages/{semi-ui-vue,semi-ai-vue}/src/**/*.{ts,tsx}'] },
     ],
 };

@@ -29,6 +29,7 @@ import { parseSync } from 'vite/rolldown/utils';
 ## 约束
 
 - 一次性的统计和 codemod 脚本放在 `tmp/<任务名>/`，用完删除，不提交。需要长期运行的检查脚本放在 `scripts/*.ts`，由 `tsconfig.node.json` 做类型检查。
+- 逐个文件就能判断的语法检查写成 lint 插件 `semi` 的规则（见 [lint](lint.md)），要跨文件的检查才写成 `scripts/*.ts`。规则拿到的 AST 与 `parseSync` 关掉 `preserveParens` 时一致：没有 `ParenthesizedExpression`，节点多出指回父节点的 `parent`，`Program` 多出 `tokens`、`comments`，`start` 也不同。遍历子节点用 `scripts/lib/ast.ts` 的 `children`，它跳过这几个键。
 - 只读统计可以直接运行。用 codemod 改写仓库文件前，先说明改写范围并取得用户确认；改写后用一个脚本比对改写前后的成员或文本，作为验证证据。
 - 改写时按 AST 节点的 `start`、`end` 区间拼接原文，不用正则替换源码，也不从 AST 重新生成代码：Oxc 只负责解析，不输出代码；按区间拼接才能保留注释和格式。改写后跑 `vp fmt` 和相关检查。
 - 统计口径（如何识别组件、hook、回调传递）写进报告；无法静态判定的情况列为例外，不要猜。

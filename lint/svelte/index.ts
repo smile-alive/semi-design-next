@@ -1,4 +1,5 @@
 import { typescriptRules } from '../base.ts';
+import { componentOrderOverrides } from '../component-order.ts';
 import { frameworkFiles, frameworkSpecifiers, type FrameworkLint } from '../framework.ts';
 import { svelteComponentOrder } from './component-order.ts';
 import { svelteExemptions } from './exemptions.ts';
@@ -17,8 +18,8 @@ export const svelte: FrameworkLint = {
         // svelte-package publishes specifiers as written, and Node, webpack's fullySpecified and TS nodenext need the extension
         { files: ['packages/semi-*-svelte/src/**'], rules: { 'import/extensions': ['error', 'ignorePackages', { checkTypeImports: true }] } },
         { files: ['packages/semi-*-svelte/src/**/__tests__/**'], rules: { 'import/extensions': 'off' } },
+        ...componentOrderOverrides(svelteComponentOrder),
     ],
     exemptions: svelteExemptions,
-    componentOrder: svelteComponentOrder,
     typecheck: 'svelte-check',
 };

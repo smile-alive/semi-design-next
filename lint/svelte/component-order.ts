@@ -21,9 +21,7 @@ export const svelteComponentOrder: ComponentOrder = {
         onDestroy: ['lifecycle', 'lifecycle'],
     },
     targets: [
-        { kind: 'svelte-script', pathspecs: ['packages/semi-ui-svelte/src/*.svelte'] },
-        { kind: 'composables', pathspecs: ['packages/semi-ui-svelte/src/*.svelte.ts'] },
-        { kind: 'svelte-script', pathspecs: ['packages/semi-ai-svelte/src/*.svelte'] },
-        { kind: 'composables', pathspecs: ['packages/semi-ai-svelte/src/*.svelte.ts'] },
+        { kind: 'script', files: ['packages/{semi-ui-svelte,semi-ai-svelte}/src/**/*.svelte'] },
+        { kind: 'composables', files: ['packages/{semi-ui-svelte,semi-ai-svelte}/src/**/*.svelte.ts'] },
     ],
 };

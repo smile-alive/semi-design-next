@@ -40,8 +40,8 @@ export default class MarkdownRenderFoundation<P extends MarkdownRenderBaseProps 
     static override readonly propKeys = ['raw', 'format', 'remarkGfm', 'remarkPlugins', 'rehypePlugins'];
     // an inline plugin array is new on every render, so compare entries
     static override readonly propEquals = {
-        remarkPlugins: MarkdownRenderFoundation.isSamePluginList,
-        rehypePlugins: MarkdownRenderFoundation.isSamePluginList,
+        remarkPlugins: (a?: PluggableList, b?: PluggableList) => MarkdownRenderFoundation.isSamePluginList(a, b),
+        rehypePlugins: (a?: PluggableList, b?: PluggableList) => MarkdownRenderFoundation.isSamePluginList(a, b),
     };
 
     static #getPlugins(props: PluginProps) {

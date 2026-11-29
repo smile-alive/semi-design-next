@@ -92,10 +92,6 @@ export default function Tabs(rawProps: TabsProps) {
 
     const panes = createMemo(() => tabList() ?? panePlain());
 
-    // a (possibly empty) tabList switches the children to plain content; a memo, so a fresh tabList does not run the
-    // renderTab readers again
-    const isTabListMode = createMemo(() => Array.isArray(local.tabList));
-
     const { foundation, state } = useFoundation<Foundation, Adapter, TabsProps, TabsState>(
         TabsFoundation,
         props,
@@ -109,6 +105,9 @@ export default function Tabs(rawProps: TabsProps) {
         { context: config }
     );
 
+    // isTabListMode: a (possibly empty) tabList switches the children to plain content; a memo, so a fresh tabList does
+    // not run the renderTab readers again
+    const isTabListMode = createMemo(() => Array.isArray(local.tabList));
     const paneKeys = createMemo(() => panes().map((pane) => pane.itemKey as string | undefined), undefined, { equals: isEqual });
 
     const activeKey = () => (local.activeKey === undefined ? state().activeKey : local.activeKey);

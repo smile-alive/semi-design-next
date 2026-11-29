@@ -28,7 +28,7 @@ export const reactComponentOrder: ComponentOrder = {
     targets: [
         {
             kind: 'components',
-            pathspecs: ['packages/semi-ui-react/src/*.tsx', 'packages/semi-ai-react/src/*.tsx'],
+            files: ['packages/{semi-ui-react,semi-ai-react}/src/**/*.tsx'],
         },
     ],
 };

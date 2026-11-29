@@ -1,3 +1,4 @@
+import { componentOrderOverrides } from '../component-order.ts';
 import { frameworkFiles, frameworkSpecifiers, type FrameworkLint } from '../framework.ts';
 import { jsxA11yRules } from '../jsx-a11y.ts';
 import { jsxPropsOrderRules, landingSamples } from '../jsx-props-order.ts';
@@ -54,8 +55,8 @@ export const react: FrameworkLint = {
                 'react/todo': 'error',
             },
         },
+        ...componentOrderOverrides(reactComponentOrder),
     ],
     exemptions: reactExemptions,
-    componentOrder: reactComponentOrder,
     iconOnClickExemptions: reactIconOnClickExemptions,
 };

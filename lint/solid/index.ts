@@ -1,4 +1,5 @@
 import preset from 'eslint-plugin-solid/configs/typescript';
+import { componentOrderOverrides } from '../component-order.ts';
 import { frameworkFiles, frameworkSpecifiers, type FrameworkLint } from '../framework.ts';
 import { jsxA11yRules } from '../jsx-a11y.ts';
 import { jsxPropsOrderRules, landingSamples } from '../jsx-props-order.ts';
@@ -32,8 +33,8 @@ export const solid: FrameworkLint = {
             jsPlugins: ['eslint-plugin-perfectionist'],
             rules: jsxPropsOrderRules,
         },
+        ...componentOrderOverrides(solidComponentOrder),
     ],
     exemptions: solidExemptions,
-    componentOrder: solidComponentOrder,
     iconOnClickExemptions: solidIconOnClickExemptions,
 };

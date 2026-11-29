@@ -61,4 +61,4 @@ semi-ui-svelte 的 Svelte 5 组件写法。组件内语句顺序、foundation、
 - `.svelte` 由 `vp fmt` 格式化（oxfmt 内置 prettier-plugin-svelte，`htmlWhitespaceSensitivity: 'strict'`），细则见 [lint](lint.md)。元素属性 `{...rest}` 在前（手写），其余按名字排序、事件处理在最后（`svelte/sort-attributes` 检查并自动修复）。
 - 模板空白会被渲染：标签之间要紧贴时直接写在同一行（如 `</div><MarkdownCode />`），并用注释说明原因。
 - `style:` 与 `class:` 指令的值不用 `$derived` 的同名变量：格式化会把 `style:height={height}` 折成简写 `style:height`，而 svelte 5.57 的服务端输出对简写不取 derived 的值。
-- 语句顺序由 `pnpm lint:component-order` 检查，调用归组见 `lint/svelte/component-order.ts`。
+- 语句顺序由 lint 的 `semi/component-order` 检查，调用归组见 `lint/svelte/component-order.ts`。
