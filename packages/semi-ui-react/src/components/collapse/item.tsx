@@ -38,8 +38,7 @@ function CollapsePanel({ ref, className, classNames, style, styles, children, it
     const iconRef = useRef<HTMLSpanElement>(null);
     const buttonRef = useRef<HTMLButtonElement>(null);
 
-    const { expandIconPosition, activeSet, motion, clickHeaderToExpand, onClick } = context;
-    const { lazyRender, classNames: itemClassNames, styles: itemStyles } = context;
+    const { expandIconPosition, activeSet, motion, clickHeaderToExpand, onClick, lazyRender, classNames: itemClassNames, styles: itemStyles } = context;
 
     // JSX as a destructuring default makes the Compiler skip the component; null still means no icon
     const expandIcon = context.expandIcon === undefined ? <IconChevronDown /> : context.expandIcon;

@@ -145,10 +145,9 @@ function Dropdown(rawProps: DropdownProps & { ref?: React.Ref<DropdownHandle> })
         { ...parentContext, direction }
     );
 
-    const { menuDepth } = parentContext;
+    const { menuDepth, classNames: parentClassNames, styles: parentStyles } = parentContext;
     const popVisible = props.visible ?? state.popVisible;
     const content = render ?? (Array.isArray(menu) ? renderMenu(menu) : null);
-    const { classNames: parentClassNames, styles: parentStyles } = parentContext;
 
     const contextValue = useMemo(() => {
         const getPopupId = () => tooltipRef.current?.getPopupId();

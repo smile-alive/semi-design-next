@@ -59,8 +59,7 @@ function BreadcrumbItem(props: BreadcrumbItemProps) {
         context
     );
 
-    const { classNames: parentClassNames, styles: parentStyles } = context;
-    const { compact } = context;
+    const { classNames: parentClassNames, styles: parentStyles, compact, showTooltip } = context;
 
     let iconNode = fitNavIcon(icon, compact ? 'small' : 'default', clsx(`${clsPrefix}-item-icon`, parentClassNames?.itemIcon, classNames?.icon));
 
@@ -75,7 +74,6 @@ function BreadcrumbItem(props: BreadcrumbItemProps) {
     const titleStyle = { ...parentStyles?.itemTitle, ...styles?.title };
 
     if (typeof children === 'number' || (children && typeof children === 'string')) {
-        const { showTooltip } = context;
         const tooltip = BreadcrumbItemFoundation.getTooltipConfig(showTooltip);
         inner = (
             <>
