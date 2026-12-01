@@ -18,6 +18,7 @@ permissions:
     contents: read
 
 # A skipped job still satisfies main's ruleset, a missing one does not, so every job keeps its name and skips through `if`
+# (matrix jobs excepted, see `test`)
 jobs:
     gate:
         runs-on: ubuntu-latest
@@ -219,10 +220,12 @@ jobs:
             - if: env.PICKED == 'true'
               run: pnpm exec vp test run --silent --shard ${{ matrix.shard }}/3 --project '${{ matrix.project }}' --project '${{ matrix.project }}-ssr' ${CHANGED:+--changed "$CHANGED" --passWithNoTests}
 
-    # main's ruleset requires one check per project, `test (<project>)`; `needs.shard.result` only covers all shards at once
+    # main's ruleset requires one check per project, `test (<project>)`; `needs.shard.result` only covers all shards at once.
+    # A matrix job skipped at job level reports a single `test` check instead of one per project, so when gate picks no
+    # tests the legs still run and skip their step
     test:
         needs: [gate, shard]
-        if: ${{ !cancelled() && needs.gate.outputs.tests != '' }}
+        if: ${{ !cancelled() && needs.gate.result == 'success' }}
         runs-on: ubuntu-latest
         timeout-minutes: 5
         permissions:
@@ -232,7 +235,8 @@ jobs:
             matrix:
                 project: [react, vue, solid, svelte, common]
         steps:
-            - env:
+            - if: needs.gate.outputs.tests != ''
+              env:
                   GH_TOKEN: ${{ github.token }}
                   PROJECT: ${{ matrix.project }}
               run: |
