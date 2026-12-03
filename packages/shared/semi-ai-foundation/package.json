@@ -1,7 +1,17 @@
 {
     "name": "@fibrae/semi-ai-foundation",
     "version": "0.13.0",
-    "description": "Framework-free logic and styles of the Semi AI components.",
+    "description": "Framework-agnostic core of the Semi Design Next AI chat components: logic, SCSS styles and tiptap editor plugins.",
+    "keywords": [
+        "framework-agnostic",
+        "ai",
+        "ai-chat",
+        "chat",
+        "tiptap",
+        "semi-design",
+        "semi-design-next",
+        "typescript"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {

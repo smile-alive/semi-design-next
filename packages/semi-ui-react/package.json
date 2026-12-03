@@ -1,7 +1,28 @@
 {
     "name": "@fibrae/semi-ui-react",
     "version": "0.13.0",
-    "description": "Semi Design Next components for React.",
+    "description": "React component library of Semi Design Next, a community fork of Semi Design, with SSR, CSS variable theming, dark mode and accessible components.",
+    "keywords": [
+        "react",
+        "react-components",
+        "component-library",
+        "ui",
+        "ui-library",
+        "design-system",
+        "semi-design",
+        "semi-design-next",
+        "ssr",
+        "nextjs",
+        "react-router",
+        "theming",
+        "css-variables",
+        "design-tokens",
+        "dark-mode",
+        "tailwindcss",
+        "accessibility",
+        "a11y",
+        "typescript"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {
@@ -56,19 +77,6 @@
         "*.css",
         "./dist/tokens.js",
         "./src/tokens.ts"
-    ],
-    "keywords": [
-        "semi design next to any design",
-        "a11y react component library",
-        "design to code",
-        "code to design",
-        "3000+ design token",
-        "dark mode",
-        "semi design next",
-        "semi",
-        "design ops",
-        "modern design system",
-        "figma ui kit"
     ],
     "devDependencies": {
         "@types/react": "catalog:",

@@ -1,7 +1,20 @@
 {
     "name": "@fibrae/semi-icons-vue",
     "version": "0.13.0",
-    "description": "Semi icons as Vue components; full-colour icons under @fibrae/semi-icons-vue/lab, illustrations under @fibrae/semi-icons-vue/illustrations",
+    "description": "Vue 3 SVG icon components of Semi Design Next, a community fork of Semi Design. Full-color icons in /lab, illustrations in /illustrations.",
+    "keywords": [
+        "vue",
+        "vue3",
+        "vue-icons",
+        "icons",
+        "svg",
+        "svg-icons",
+        "illustrations",
+        "semi-design",
+        "semi-design-next",
+        "ssr",
+        "typescript"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {

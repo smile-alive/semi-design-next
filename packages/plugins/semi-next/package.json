@@ -1,7 +1,16 @@
 {
     "name": "@fibrae/semi-next",
     "version": "0.13.0",
-    "description": "Plugin that support Semi Design Next in Next.js",
+    "description": "Next.js plugin of Semi Design Next: builds and server-renders its React components under Turbopack, the Pages Router and custom class prefixes.",
+    "keywords": [
+        "nextjs",
+        "next-plugin",
+        "turbopack",
+        "react",
+        "ssr",
+        "semi-design",
+        "semi-design-next"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {

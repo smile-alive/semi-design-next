@@ -1,7 +1,15 @@
 {
     "name": "@fibrae/semi-json-viewer-core",
     "version": "0.13.0",
-    "description": "Framework-free JSON viewer and editor core of Semi's JsonViewer",
+    "description": "Framework-agnostic JSON viewer and editor core of Semi Design Next, with search and replace, completion and formatting.",
+    "keywords": [
+        "json",
+        "json-viewer",
+        "json-editor",
+        "framework-agnostic",
+        "semi-design",
+        "semi-design-next"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {
@@ -27,9 +35,5 @@
         "jsonc-parser": "^3.3.1",
         "typescript": "catalog:"
     },
-    "sideEffects": false,
-    "keywords": [
-        "semi",
-        "json-viewer"
-    ]
+    "sideEffects": false
 }

@@ -1,7 +1,16 @@
 {
     "name": "@fibrae/semi-nuxt",
     "version": "0.13.0",
-    "description": "Nuxt module that supports Semi Design Next in Nuxt",
+    "description": "Nuxt module of Semi Design Next: makes its Vue 3 components work under server-side rendering and hydration.",
+    "keywords": [
+        "nuxt",
+        "nuxt-module",
+        "vue",
+        "vue3",
+        "ssr",
+        "semi-design",
+        "semi-design-next"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {
