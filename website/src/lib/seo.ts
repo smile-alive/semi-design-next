@@ -1,4 +1,4 @@
-import { docUrl, getComponentCount, getDocs, isComponentPage, parseDocId, type Doc, type Framework, type Locale } from './docs';
+import { docUrl, frameworks, getComponentCount, getDocs, isComponentPage, parseDocId, type Doc, type Framework, type Locale } from './docs';
 
 // The names people search for; menus keep the shorter frameworkLabels
 const seoLabels: Record<Framework, string> = { react: 'React', vue: 'Vue 3', solid: 'SolidJS', svelte: 'Svelte 5' };
@@ -60,9 +60,11 @@ async function docSeo(doc: Doc, framework: Framework) {
     };
 }
 
+// One @id on every page lets crawlers merge what they read into one entity
+const libraryId = (site?: URL) => ({ '@id': new URL('/#library', site).href });
+
 function breadcrumbList(items: { name: string; path: string }[], site?: URL) {
     return {
-        '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
         // Categories have no page of their own, and every item but the last needs a URL
         itemListElement: items.map(({ name, path }, index) => ({ '@type': 'ListItem', position: index + 1, name, item: new URL(path, site).href })),
@@ -78,7 +80,21 @@ export async function docSeoHead(doc: Doc, framework: Framework, site?: URL) {
         { name: seoLabels[framework], path: introduction },
     ];
     if (current !== introduction) items.push({ name: doc.data.title, path: current });
-    return { ...(await docSeo(doc, framework)), jsonLd: breadcrumbList(items, site) };
+    const seo = await docSeo(doc, framework);
+    const article = {
+        '@type': 'TechArticle',
+        headline: seo.title,
+        description: seo.description,
+        url: new URL(current, site).href,
+        inLanguage: locale,
+        about: libraryId(site),
+    };
+    return {
+        ...seo,
+        jsonLd: { '@context': 'https://schema.org', '@graph': [article, breadcrumbList(items, site)] },
+        // scripts/agent-docs.ts generates the en-US pages only
+        markdown: locale === 'en-US' ? current.replace(/\/$/, '.md') : undefined,
+    };
 }
 
 export function homeKeywords(locale: Locale) {
@@ -88,12 +104,26 @@ export function homeKeywords(locale: Locale) {
 }
 
 export function homeJsonLd(locale: Locale, description: string, site?: URL) {
-    return {
-        '@context': 'https://schema.org',
+    const website = {
         '@type': 'WebSite',
         name: 'Semi Design Next',
         url: new URL(`/${locale}/`, site).href,
         inLanguage: locale,
         description,
+        about: libraryId(site),
     };
+    const library = {
+        '@type': 'SoftwareSourceCode',
+        ...libraryId(site),
+        name: 'Semi Design Next',
+        description,
+        url: new URL(`/${locale}/`, site).href,
+        codeRepository: 'https://github.com/smile-alive/semi-design-next',
+        license: 'https://opensource.org/license/mit',
+        programmingLanguage: 'TypeScript',
+        runtimePlatform: Object.values(seoLabels),
+        isBasedOn: 'https://github.com/DouyinFE/semi-design',
+        sameAs: frameworks.map((framework) => `https://www.npmjs.com/package/@fibrae/semi-ui-${framework}`),
+    };
+    return { '@context': 'https://schema.org', '@graph': [website, library] };
 }

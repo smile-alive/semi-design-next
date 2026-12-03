@@ -406,6 +406,20 @@ export function siteDocs() {
     const rootIndex = [
         '# Semi Design Next',
         '> A component library for React, Vue, Solid and Svelte, forked from Semi Design without upstream compatibility. Pick your framework; its index lists the rules and a Markdown page per component. The installed npm packages carry the same docs for their version under `node_modules/<package>/docs/llms.txt`.',
+        '## Facts',
+        [
+            'Semi Design Next is an unofficial community fork of [Semi Design](https://github.com/DouyinFE/semi-design), not affiliated with or endorsed by ByteDance or the Semi Design team. It is MIT licensed.',
+            'Four native component libraries share one framework-free Foundation: `@fibrae/semi-ui-react` (React 19), `@fibrae/semi-ui-vue` (Vue 3.5+), `@fibrae/semi-ui-solid` (Solid) and `@fibrae/semi-ui-svelte` (Svelte 5). AI chat components are in `@fibrae/semi-ai-*`.',
+            'Server-side rendering and hydration work in all four frameworks; documented hosts are Next.js, React Router, Nuxt, SolidStart and SvelteKit.',
+            'Themes and dark mode are `--semi-*` CSS variables, overridden at runtime without a build plugin.',
+            'Styles sit in `@layer semi`, so unlayered CSS always overrides them; documented pairings are Tailwind CSS, CSS Modules, Panda CSS and StyleX.',
+            'Accessibility follows WAI-ARIA and the APG. Chinese and English are built in, and RTL is supported.',
+            'Supported browsers: Chrome 120, Firefox 125, Safari 17.2 and later. The packages are ESM only.',
+            'Source: https://github.com/smile-alive/semi-design-next',
+        ]
+            .map((fact) => `- ${fact}`)
+            .join('\n'),
+        '## Documentation by framework',
         perFramework.map((item) => item.rootEntry).join('\n'),
     ].join('\n\n');
     return new Map([...perFramework.flatMap((item) => [...item.files]), ['llms.txt', `${rootIndex}\n`]]);

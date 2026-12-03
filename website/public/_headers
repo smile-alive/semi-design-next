@@ -1,0 +1,3 @@
+# The Markdown pages for coding agents repeat the HTML pages: crawlers may read them, and cite the HTML address
+/en-US/:framework/:category/:page.md
+  Link: <https://semi-design-next.pages.dev/en-US/:framework/:category/:page/>; rel="canonical"

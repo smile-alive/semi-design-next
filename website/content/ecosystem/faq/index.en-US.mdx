@@ -1,23 +1,59 @@
 ---
-frameworks: [react]
+frameworks: [react, vue, solid, svelte]
 title: Frequently Asked Questions
-brief: Common questions about theming, default values, internationalization and styling in Semi Design Next.
+brief: What Semi Design Next is, how it differs from Semi Design, and answers on frameworks, SSR, theming, Tailwind CSS and i18n.
 icon: doc-faq
 order: 12
 ---
 
-## Semi's default theme style does not match the positioning of our system. Can i configure another theme?
+## What is Semi Design Next?
 
-- Yes. Semi exposes its styles as `--semi-*` CSS variables; override them to customize the theme. See [Design Token](/en-US/react/basic/tokens).
+Semi Design Next is a community fork of [Semi Design](https://github.com/DouyinFE/semi-design) that ships a native component library for each of React 19, Vue 3.5+, Solid and Svelte 5. The four libraries share a framework-free Foundation and are MIT licensed. See the [Introduction](/en-US/react/start/introduction).
 
-## In what situations recommend using Design Tokens to customize styles, and in what situations recommend using CSS overrides to customize styles?
+## Is Semi Design Next an official Semi Design project?
 
-- Design Token is mainly suitable for scenarios that require branding and style customization, done by overriding the `--semi-*` CSS variables. The scope of effect of Design Token is global. For example, if the component-level tokens of Button and Table are adjusted, it will take effect for all Semi Buttons and Semi Tables in the app, and cannot be adjusted only for a specific submodule
-- If you only need to adjust the style of a certain component under a specific module, it is not recommended to use Design Token, and it is recommended to directly use CSS selectors to override styles
+No. Semi Design Next is an unofficial community project. It is not affiliated with or endorsed by ByteDance, DouyinFE or the official Semi Design team.
+
+## How is Semi Design Next different from Semi Design (`@douyinfe/semi-ui`)?
+
+Semi Design Next adds Vue, Solid and Svelte libraries next to React. It does not sync with upstream and does not keep backward compatibility: package names, some props, the controlled rules and theming differ, so it is not a drop-in replacement for `@douyinfe/semi-ui`. See [Differences from upstream](/en-US/react/start/introduction#differences-from-upstream).
+
+## Does Semi Design Next support SSR? Can I use it with Next.js or Nuxt?
+
+Yes. Components support server-side rendering and hydration in all four frameworks, and the documented hosts are Next.js, React Router, Nuxt, SolidStart and SvelteKit. See [Server-side rendering](/en-US/react/start/getting-started#server-side-rendering) for the setup.
+
+## Can I use Semi Design Next with Tailwind CSS, CSS Modules or CSS-in-JS?
+
+Yes. Semi's styles sit in `@layer semi`, which unlayered CSS always overrides, and they do not dictate how the app is styled. See [Styling Libraries](/en-US/react/ecosystem/styling) for the layer order and setup with Tailwind CSS, CSS Modules, Panda CSS and StyleX.
+
+## Semi's default theme does not match our system. Can I customize the theme?
+
+Yes. Semi exposes its styles as `--semi-*` CSS variables. Override them to customize the theme, with no build plugin and at runtime if needed. See [Design Token](/en-US/react/basic/tokens), and [Dark Mode](/en-US/react/advanced/dark-mode) for dark values.
+
+## When should I use Design Tokens to customize styles, and when CSS overrides?
+
+- Design Tokens suit branding and style customization, done by overriding the `--semi-*` CSS variables. They take effect globally and cannot be adjusted for one submodule only
+- If you only need to adjust a component in a specific module, do not use Design Tokens; override the styles with CSS selectors
+
+## Which browsers does Semi support?
+
+Chrome 120, Firefox 125, Safari 17.2 and later are supported; Safari below 17.4 needs `@fibrae/semi-polyfill`. See [Compatibility](/en-US/react/start/introduction#compatibility).
+
+## How do I get AI coding assistants to write correct Semi Design Next code?
+
+Point them at the project's `llms.txt`: `node_modules/<package>/docs/llms.txt` inside the npm package, or https://semi-design-next.pages.dev/llms.txt on the site. What agents remember is mostly upstream Semi Design, so code written from memory often fails to install or behaves wrongly. See [AI Coding Assistants](/en-US/react/start/ai-coding).
+
+<Framework only="react">
+
+## Does Semi support tree shaking?
+
+Yes. Semi publishes ES modules, so tree shaking works with no extra configuration. The published styles are compiled CSS imported by each component's own module, and the theme tokens load with the root entry `@fibrae/semi-ui-react`, so styles are shaken as well: only the components you use are bundled.
 
 ## Why is defaultValue, default XXX not working?
 
 Property like `defaultValue`, `defaultXXX` will only be consumed once when the component mount. If your `defaultXXX` property is updated asynchronously later, the component will not reconsume the value. If necessary, you should use controlled `value`, controlled `XXX`. Or force React to remount the component by passing in a different `key`.
+
+</Framework>
 
 ## Does Semi support i18n?
 
@@ -29,7 +65,7 @@ Our style is based on Scss, and we also use CSS Variable as the color wheel vari
 
 ## Why do some forms of content not wrap when the content in Tooltip is very long?
 
-The Tooltip popup sets <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap" target="_blank" rel="noopener noreferrer">overflow-wrap</a> to break-word, so an overlong word breaks onto the next line. Different language content (e.g. English, Chinese, combination of English and Chinese) needs different line breaking; if the default does not fit, adjust the line break related CSS properties through the style/className API.
+The Tooltip popup sets <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/overflow-wrap" target="_blank" rel="noopener noreferrer">overflow-wrap</a> to break-word, so an overlong word breaks onto the next line. Different language content (e.g. English, Chinese, combination of English and Chinese) needs different line breaking; if the default does not fit, adjust the line break related CSS properties through the style and class props.
 
 ## How do I customize the scrollbar style?
 

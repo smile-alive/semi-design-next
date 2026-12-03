@@ -10,9 +10,10 @@ interface Props {
     hrefs: Record<Locale, string>;
     type: 'website' | 'article';
     jsonLd: object;
+    markdown?: string;
 }
 
-const { title, description, keywords, locale, hrefs, type, jsonLd } = Astro.props;
+const { title, description, keywords, locale, hrefs, type, jsonLd, markdown } = Astro.props;
 // Search engines ignore relative canonical and hreflang URLs
 const absolute = (path: string) => new URL(path, Astro.site).href;
 const ogLocale = (value: Locale) => value.replace('-', '_');
@@ -24,7 +25,8 @@ const ogLocale = (value: Locale) => value.replace('-', '_');
 <link rel="canonical" href={absolute(hrefs[locale])} />
 {locales.map((item) => <link rel="alternate" hreflang={item} href={absolute(hrefs[item])} />)}
 <link rel="alternate" hreflang="x-default" href={absolute(hrefs[defaultLocale])} />
-<meta property="og:site_name" content="Semi Design Next" />
+{markdown && <link rel="alternate" type="text/markdown" href={absolute(markdown)} />}
+<meta property="og:site_name"content="Semi Design Next" />
 <meta property="og:type" content={type} />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
