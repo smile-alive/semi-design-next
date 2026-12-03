@@ -17,7 +17,6 @@ import {
     docIconUrl,
     docUrl,
     docFrameworks,
-    getDocs,
     getSidebar,
     locales,
     parseDocId,
@@ -25,7 +24,7 @@ import {
     type Framework,
     type Locale,
 } from '#/lib/docs';
-import { frameworkLabels } from '#/lib/frameworks';
+import { docSeoHead } from '#/lib/seo';
 
 interface Props {
     doc: Doc;
@@ -67,13 +66,7 @@ const linkOf = (d?: Doc) =>
 
 const { title, brief } = doc.data;
 const breadcrumb = locale === 'zh-CN' ? categoryLabel(locale, category) : `${categoryLabel(locale, category)} · ${title}`;
-
-// Each framework has its own URL for the same prose, so the framework name keeps titles and descriptions distinct.
-// Chinese readers also search components by English name, which the zh-CN title alone would miss
-const englishTitle = (await getDocs()).find((d) => d.id === `${category}/${page}/index.en-US`)?.data.title ?? title;
-const frameworkLabel = frameworkLabels[framework];
-const seoTitle = `${title.includes(englishTitle) ? title : `${title} ${englishTitle}`} - ${frameworkLabel} - Semi Design Next`;
-const seoDescription = locale === 'zh-CN' ? `Semi Design Next ${frameworkLabel}：${brief}` : `Semi Design Next for ${frameworkLabel}: ${brief}`;
+const seo = await docSeoHead(doc, framework, Astro.site);
 ---
 
 <!doctype html>
@@ -83,7 +76,7 @@ const seoDescription = locale === 'zh-CN' ? `Semi Design Next ${frameworkLabel}�
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <ThemeScript />
         <ClientRouter />
-        <SeoHead title={seoTitle} description={seoDescription} locale={locale} hrefs={localeHrefs} type="article" />
+        <SeoHead {...seo} locale={locale} hrefs={localeHrefs} type="article" />
     </head>
     <body>
         <a class="skip-link" href="#main">{t('nav_skip')}</a>

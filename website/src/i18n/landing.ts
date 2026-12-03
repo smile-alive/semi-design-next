@@ -2,8 +2,8 @@ import type { Locale } from '#/i18n/locales';
 
 // {count} is filled from the docs collection at build time
 const zhCN = {
-    title: 'Semi Design Next - 一套组件，四个框架原生可用',
-    description: '交互逻辑沉在与框架无关的 Foundation 中，React、Vue、Solid、Svelte 各自以原生写法接入。',
+    title: 'Semi Design Next - React、Vue 3、SolidJS、Svelte 5 组件库',
+    description: 'Semi Design 的社区 fork，为 React、Vue 3、SolidJS、Svelte 5 提供 {count} 个原生组件。支持 SSR，可用于 Next.js、Nuxt、SvelteKit、SolidStart；以 CSS 变量定制主题，可搭配 Tailwind CSS、CSS Modules、Panda CSS、StyleX。',
     hero_badge: 'Semi Design 社区版 · 面向中后台',
     hero_title: ['一套组件，', '四个框架原生可用'],
     hero_brief: ['交互逻辑沉在与框架无关的 Foundation 中，四个框架各自以原生写法接入。', '{count} 个组件，覆盖表单、表格到 AI 对话。'],
@@ -27,18 +27,18 @@ const zhCN = {
     i18n_brief: '内置文案与可访问名称均来自语言包，其他语言只写要翻译的部分，其余回退英文；从右向左的语言整体镜像。',
     theme_label: '主题',
     theme_title: '一套变量，深浅双色',
-    theme_brief: '样式基于 --semi-* 变量并置于 @layer semi，不与业务样式争夺优先级。',
+    theme_brief: '覆写 --semi-* 变量即可定制主题。样式位于 @layer semi，可与 Tailwind CSS、CSS Modules、Panda CSS、StyleX 搭配。',
     engineering_label: '工程',
     engineering_title: 'SSR 与 hydration',
-    engineering_brief: '支持服务端渲染与 hydration，仅发布 ESM，面向现代构建工具。',
+    engineering_brief: '支持服务端渲染与 hydration，可用于 Next.js、React Router、Nuxt、SolidStart 与 SvelteKit，仅发布 ESM。',
     license_label: '开源',
     license_title: 'MIT 开源',
     license_brief: 'Semi Design 的社区 fork，代码完全公开，可用于商业项目。',
 };
 
 const enUS = {
-    title: 'Semi Design Next - One component library, native in four frameworks',
-    description: 'Logic lives in a framework-agnostic Foundation, and React, Vue, Solid and Svelte each connect in their own idiom.',
+    title: 'Semi Design Next - React, Vue, SolidJS & Svelte UI Library',
+    description: '{count} native components for React, Vue 3, SolidJS and Svelte 5. SSR with Next.js, Nuxt, SolidStart and SvelteKit, CSS variable theming, works with Tailwind CSS.',
     hero_badge: 'Semi Design community edition · Built for admin apps',
     hero_title: ['One component library.', 'Native in four frameworks.'],
     hero_brief: ['Logic lives in a framework-agnostic Foundation, and each framework connects in its own idiom.', '{count} components, from forms and tables to AI chat.'],
@@ -62,10 +62,10 @@ const enUS = {
     i18n_brief: 'Built-in text and accessible names come from locale packs. Other languages translate only what they need and fall back to English. RTL languages mirror the entire page layout.',
     theme_label: 'THEMING',
     theme_title: 'One token set, light and dark',
-    theme_brief: 'Styles use --semi-* variables inside @layer semi, so they never fight your own CSS.',
+    theme_brief: 'Override --semi-* variables to theme. Styles sit in @layer semi and work with Tailwind CSS, CSS Modules, Panda CSS and StyleX.',
     engineering_label: 'ENGINEERING',
     engineering_title: 'SSR and hydration',
-    engineering_brief: 'Server rendering and hydration are supported. ESM only, built for modern bundlers.',
+    engineering_brief: 'Server rendering and hydration with Next.js, React Router, Nuxt, SolidStart and SvelteKit. ESM only.',
     license_label: 'OPEN SOURCE',
     license_title: 'MIT licensed',
     license_brief: 'A community fork of Semi Design. Fully open source and free for commercial use.',

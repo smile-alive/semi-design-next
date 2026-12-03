@@ -21,6 +21,7 @@ import { translate } from '#/i18n';
 import { landingText } from '#/i18n/landing';
 import { docUrl, frameworks, getComponentCount, locales, type Locale } from '#/lib/docs';
 import { frameworkLabels } from '#/lib/frameworks';
+import { homeJsonLd, homeKeywords } from '#/lib/seo';
 import { shikiThemes } from '#/lib/shiki';
 
 export function getStaticPaths() {
@@ -33,6 +34,7 @@ const l = landingText[locale];
 
 const componentCount = await getComponentCount(locale, 'react');
 const fill = (value: string) => value.replace('{count}', String(componentCount));
+const description = fill(l.description);
 
 const heroFrameworks: Record<(typeof frameworks)[number], string> = { react: 'React 19', vue: 'Vue 3.5+', solid: 'Solid', svelte: 'Svelte 5' };
 const localeHrefs = Object.fromEntries(locales.map((item) => [item, `/${item}/`])) as Record<Locale, string>;
@@ -54,7 +56,7 @@ const samples = [
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <ThemeScript />
         <ClientRouter />
-        <SeoHead title={l.title} description={l.description} locale={locale} hrefs={localeHrefs} type="website" />
+        <SeoHead title={l.title} description={description} keywords={homeKeywords(locale)} locale={locale} hrefs={localeHrefs} type="website" jsonLd={homeJsonLd(locale, description, Astro.site)} />
     </head>
     <body>
         <a class="skip-link" href="#main">{t('nav_skip')}</a>

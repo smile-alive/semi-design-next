@@ -44,6 +44,13 @@ export function docUrl(locale: Locale, framework: Framework, category: string, p
 // header search indexes component categories only
 const componentCategories: ReadonlySet<string> = new Set(['ai', 'basic', 'plus', 'input', 'navigation', 'show', 'feedback', 'other']);
 
+// Pages of component categories that document no component
+const nonComponentPages: ReadonlySet<string> = new Set(['ai/ai-component', 'basic/tokens', 'show/chart']);
+
+export function isComponentPage(category: string, page: string) {
+    return componentCategories.has(category) && !nonComponentPages.has(`${category}/${page}`);
+}
+
 const docIcons = import.meta.glob<string>('../assets/doc-icons/*.svg', {
     eager: true,
     import: 'default',
@@ -68,7 +75,11 @@ export async function getSidebar(locale: Locale, framework: Framework) {
 }
 
 export async function getComponentCount(locale: Locale, framework: Framework) {
-    return (await getSidebar(locale, framework)).filter((group) => componentCategories.has(group.key)).reduce((sum, group) => sum + group.items.length, 0);
+    const docs = (await getSidebar(locale, framework)).flatMap((group) => group.items);
+    return docs.filter((doc) => {
+        const { category, page } = parseDocId(doc.id);
+        return isComponentPage(category, page);
+    }).length;
 }
 
 // one entry per page with every locale's title, so any locale finds it by either name; sidebar order
