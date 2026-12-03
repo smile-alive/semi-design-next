@@ -17,6 +17,9 @@ This project does not sync with upstream and does not keep backward compatibilit
 ## Differences from upstream
 
 - Four component libraries, React 19, Vue 3.5+, Solid and Svelte 5, published as `@fibrae/semi-ui-react`, `@fibrae/semi-ui-vue`, `@fibrae/semi-ui-solid` and `@fibrae/semi-ui-svelte`, sharing `@fibrae/semi-foundation`.
+- All four frameworks support server-side rendering and hydration and run in Next.js, React Router, Nuxt, SolidStart and SvelteKit. See [Server-side rendering](/en-US/react/start/getting-started#server-side-rendering) for the setup.
+- Override the `--semi-*` CSS variables to customize the theme and switch to dark mode, with no build plugin. See [Design Tokens](/en-US/react/basic/tokens) for the list.
+- Styles sit in `@layer semi` and do not dictate how the app is styled. They work with Tailwind CSS, CSS Modules, Panda CSS and StyleX; see [Styling Libraries](/en-US/react/ecosystem/styling).
 - Chrome 120, Firefox 125, Safari 17.2 and later are supported. Newer browsers use native features; older versions are covered by fallbacks inside the components and the optional `@fibrae/semi-polyfill`.
 - The published output is ESM only. There are no UMD or CDN builds.
 - Accessibility follows the recommendations of WAI-ARIA and APG, and accessible names and built-in texts are read from the locale packs.
