@@ -737,8 +737,8 @@ API 表从组件类型生成，说明写在各页的 `api.<框架>.json`，生�
 - **已知限制** React API 表生成器读不到 `useDefaultProps` 之后在函数体内解构的默认值，默认值列显示 `-`，由说明写出实际值（Button、Grid、Steps、Navigation 等）。
 - **已知限制** `vp pack` 的 d.ts 打包会丢失经组件模块再导出的类型（semi-ai-react、semi-ai-vue），等打包工具修复。
 - **已知限制** Solid：SolidStart 2.1.0 中，root 用 `ErrorBoundary` 包 `Suspense` 时，导入阶段就抛错的路由返回 200 且响应永不结束。与 Semi 无关，上游 https://github.com/solidjs/solid-start/issues/2260 修复后升级。
-- **已知限制** Vue：渲染函数用 `{ ...slots }` 转交插槽时，SFC 模板里的条件插槽在服务端渲染中丢失输出（上游 https://github.com/vuejs/core/issues/16159）。withField、AIChatDialogue、Chat 经 `utils/hand-on.ts` 绕开；ModalContent、Feedback、AIChatInput 实测不受影响。上游修复后删除 `hand-on.ts`。
-- **已知限制** `@vue/language-core` 3.3.12 起，URL 属性在作用域插槽内报 TS6133、TS2304（上游 https://github.com/vuejs/language-tools/pull/6241 发布后升级 vue-tsc）。
+- **已知限制** Vue：渲染函数用 `{ ...slots }` 转交插槽时，SFC 模板里的条件插槽在服务端渲染中丢失输出（上游 https://github.com/vuejs/core/issues/16159）。withField、AIChatDialogue、Chat 经 `utils/hand-on.ts` 绕开；ModalContent、Feedback、AIChatInput 实测不受影响。`peerDependencies` 的 Vue 最低版本包含修复后删除 `hand-on.ts`。
+- **已知限制** `@vue/language-core` 3.3.12 起，URL 属性在作用域插槽内报 TS6133、TS2304（上游 https://github.com/vuejs/language-tools/pull/6371 发布后升级 vue-tsc）。
 - **保持原样** React TabItem 的 `selected`、`deleteTabItem`、`handleKeyDown` 留在公开类型，自定义 TabItem 时可覆盖。
 - **保持原样** 浏览器测试输出 `ResizeObserver loop completed with undelivered notifications`（Select、OverflowList、TextArea autosize、AIChatInput）：通知只推迟到下一帧，结果不变。出现在别的组件或伴随断言失败时再查。
 - **保持原样** Sidebar 文件编辑器用例的 `fireEvent.keyDown` 带 `keyCode`：prosemirror-keymap 带修饰键时按 `keyCode` 回退。
