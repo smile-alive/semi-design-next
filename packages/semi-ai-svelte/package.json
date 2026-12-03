@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-ai-svelte",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Svelte 5 AI chat components of Semi Design Next, a community fork of Semi Design: AIChatInput, AIChatDialogue, Chat and Sidebar.",
     "keywords": [
         "svelte",

@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-webpack-plugin",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "webpack 5 plugin of Semi Design Next: replaces the CSS class prefix, controls the CSS cascade layer, removes style imports and customizes the style loaders.",
     "keywords": [
         "webpack",

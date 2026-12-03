@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-json-viewer-core",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Framework-agnostic JSON viewer and editor core of Semi Design Next, with search and replace, completion and formatting.",
     "keywords": [
         "json",

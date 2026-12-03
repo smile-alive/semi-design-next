@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-next",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Next.js plugin of Semi Design Next: builds and server-renders its React components under Turbopack, the Pages Router and custom class prefixes.",
     "keywords": [
         "nextjs",

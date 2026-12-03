@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-ui-solid",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "SolidJS component library of Semi Design Next, a community fork of Semi Design, with SSR, CSS variable theming, dark mode and accessible components.",
     "keywords": [
         "solid",

@@ -1,5 +1,14 @@
 # @fibrae/semi-ai-svelte
 
+## 0.13.1
+
+### Patch Changes
+
+- @fibrae/semi-icons-svelte@0.13.1
+    - @fibrae/semi-ui-svelte@0.13.1
+    - @fibrae/semi-ai-foundation@0.13.1
+    - @fibrae/semi-foundation@0.13.1
+
 ## 0.13.0
 
 ### Patch Changes

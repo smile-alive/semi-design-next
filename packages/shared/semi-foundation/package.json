@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-foundation",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Framework-agnostic core of Semi Design Next: the component logic, SCSS styles, theme tokens and locales shared by its React, Vue, Solid and Svelte libraries.",
     "keywords": [
         "framework-agnostic",
