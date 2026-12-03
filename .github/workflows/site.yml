@@ -31,6 +31,8 @@ jobs:
             - uses: actions/checkout@v5
               with:
                   ref: ${{ inputs.branch || github.ref_name }}
+                  # The sitemap takes each page's lastmod from its commits
+                  fetch-depth: 0
             - uses: ./.github/actions/setup
             - run: pnpm site:build
             # wrangler-action installs wrangler with `pnpm add` at the workspace root, which pnpm refuses

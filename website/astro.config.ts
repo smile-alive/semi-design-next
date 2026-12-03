@@ -7,6 +7,7 @@ import sitemap from '@astrojs/sitemap';
 import solid from '@astrojs/solid-js';
 import svelte from '@astrojs/svelte';
 import vue from '@astrojs/vue';
+import { once } from 'es-toolkit';
 import { warningFilter } from '../lint/svelte/compiler-warnings.ts';
 import { semiCssLayer, semiInlineJsonWorker, semiScssOptions, semiSourceAliases } from '../vite.semi.ts';
 import agentDocs from './plugins/agent-docs.ts';
@@ -14,6 +15,7 @@ import frameworkMdx from './plugins/framework-mdx.ts';
 import rehypeAnchorIds from './plugins/rehype-anchor-ids.ts';
 import rehypeTableContainer from './plugins/rehype-table-container.ts';
 import remarkDemo from './plugins/remark-demo.ts';
+import { pageDates } from './scripts/lib/last-modified.ts';
 import { defaultLocale, locales } from './src/i18n/locales.ts';
 import { frameworks } from './src/lib/frameworks.ts';
 import { shikiThemes } from './src/lib/shiki.ts';
@@ -22,6 +24,8 @@ import { shikiThemes } from './src/lib/shiki.ts';
 const solidFiles = [/\/packages\/semi-[a-z-]+-solid\//, /\.solid\.tsx$/];
 // src/pages/index.astro and [locale]/[framework]/index.astro only redirect
 const redirectPage = new RegExp(`^/(?:[^/]+/(?:${frameworks.join('|')})/)?$`);
+// Only the sitemap reads it, so dev and astro check, which also load this file, do not run git
+const lastModified = once(pageDates);
 
 export default defineConfig({
     site: 'https://semi-design-next.pages.dev',
@@ -55,7 +59,11 @@ export default defineConfig({
         svelte({ configFile: false, compilerOptions: { warningFilter } }),
         mdx(),
         agentDocs(),
-        sitemap({ filter: (page) => !redirectPage.test(new URL(page).pathname) }),
+        sitemap({
+            filter: (page) => !redirectPage.test(new URL(page).pathname),
+            // /<locale>/<framework>/<category>/<page>/; the home pages have no content folder
+            serialize: (item) => ({ ...item, lastmod: lastModified().get(new URL(item.url).pathname.split('/').slice(3, 5).join('/')) }),
+        }),
     ],
     vite: {
         plugins: [frameworkMdx(), semiInlineJsonWorker],
