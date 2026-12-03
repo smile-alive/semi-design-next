@@ -210,9 +210,10 @@ jobs:
         steps:
             - if: env.PICKED == 'true'
               uses: actions/checkout@v5
-            # `--changed` diffs against the base, which the shallow checkout does not have
-            - if: env.PICKED == 'true' && env.CHANGED != ''
-              run: git fetch --depth=1 origin "$CHANGED"
+              # `--changed` runs `git diff <base>...HEAD`, which needs the history down to the merge base
+              with:
+                  fetch-depth: ${{ env.CHANGED == '' && 1 || 0 }}
+                  filter: ${{ env.CHANGED != '' && 'blob:none' || '' }}
             - if: env.PICKED == 'true'
               uses: ./.github/actions/setup
               with:
