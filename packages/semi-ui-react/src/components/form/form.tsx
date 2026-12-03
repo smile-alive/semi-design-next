@@ -1,4 +1,4 @@
-import React, { useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { cssClasses } from '@fibrae/semi-foundation/components/form/constants';
 import { getFormApiProxyInternals } from '@fibrae/semi-foundation/components/form/form-api-proxy';
@@ -99,11 +99,12 @@ export default function Form<Values extends Record<string, any> = any, Output = 
 
     const { formState } = state;
 
-    // fields read this render's props; the foundation only sees them after commit
-    const fieldBridge: FieldBridge = {
-        ...foundationBridge,
-        getFormProps: (keys?: Array<string>) => pickFormProps(props, keys),
-    };
+    // Fields read this render's props; the foundation only sees them after commit. The bridge changes only with the props
+    // listed here, as it re-renders every field and label: a prop they read through it must be listed.
+    const fieldBridge = useMemo<FieldBridge>(() => {
+        const fieldFormProps = { labelPosition, labelWidth, labelAlign, labelCol, wrapperCol, disabled, showValidateIcon, extraTextPosition, stopValidateWithError, trigger, allowEmpty, keepState, schema, validator, classNames, styles };
+        return { ...foundationBridge, getFormProps: (keys?: Array<string>) => pickFormProps(fieldFormProps, keys) };
+    }, [foundationBridge, labelPosition, labelWidth, labelAlign, labelCol, wrapperCol, disabled, showValidateIcon, extraTextPosition, stopValidateWithError, trigger, allowEmpty, keepState, schema, validator, classNames, styles]);
 
     const contentProps = { formState, formApi, values: formState.values };
 

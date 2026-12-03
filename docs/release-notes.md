@@ -1051,6 +1051,9 @@
 - Svelte：ArrayField 改 `field` 时，旧路径按解析后的 `keepState` 处理，为 false 时移除旧路径的值、错误与 touched（原来总是保留），与其余三个框架一致。
 - 类型：`initValues` 改为 `DeepPartial<Values>`（foundation 新增导出 `DeepPartial`）：Values 由 `schema` 推导时（SchemaForm、带 `schema` 的 Form）可以只给部分初值，嵌套对象与数组元素同样可省略；没有 `schema` 时 Values 仍从 `initValues` 推导。
 - React 类型：`FormCheckbox`、`FormRadio`、`FormSelect` 的 `onChange` 末参带上 `latestValues`；Checkbox、Radio 不传 `field`（作为组内控件）时只收到事件，所以 `latestValues` 为可选。
+- 行为变化：React：`withField` 的 `shouldMemo: false` 不再随每次表单状态变化重渲染控件，只随自身状态、Form 的布局与校验属性、所在 ArrayField 的变化与父级渲染重渲染；这类控件在渲染时用 `formApi.getValue()` 读其他字段的，改用 `useFieldState` 或 `useFormState` 订阅。
+- React：就地修改字段的 `rules` 后，必填星号不再随下一次表单状态变化更新，改 `rules` 时传新数组。
+- React（深路径）：`form/hooks/index` 的 `useFieldBridge()` 的 `getFormProps()` 只返回影响字段的 Form 属性，读其余属性用 `formApi.getFormProps()`。
 - Vue、Svelte：字段 `label` 配置新增 `id`，作为 label 元素的 id（控件的 `aria-labelledby` 指向它），不传时自动生成；FormSlot 同样采用配置里的 `id`。
 - Svelte：Form 的 `onsubmit`、`onreset` 在 Form 处理提交、重置之后调用使用方传入的回调（原来被吞掉）。
 - 破坏性（类型）：foundation `form/interface` 的 `setValuesConfig` 改名 `SetValuesConfig`；Solid、Svelte 的 `useFieldState` 返回值中 `error`、`touched` 改为可选属性。

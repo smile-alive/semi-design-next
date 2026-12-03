@@ -1,5 +1,5 @@
 import type React from 'react';
-import { isValidElement, memo, useEffect, useState, useInsertionEffect, useLayoutEffect, useEffectEvent, useId, useSyncExternalStore } from 'react';
+import { isValidElement, memo, useEffect, useRef, useState, useInsertionEffect, useLayoutEffect, useEffectEvent, useId, useSyncExternalStore } from 'react';
 import clsx from 'clsx';
 import { cssClasses, FIELD_PROP_KEYS } from '@fibrae/semi-foundation/components/form/constants';
 import FieldStore from '@fibrae/semi-foundation/components/form/field-store';
@@ -10,7 +10,7 @@ import { useUnwrappedLazy } from '../../hooks/index';
 import { cloneDeep, hasContent } from '../../utils/index';
 import ErrorMessage, { type ErrorMessageInternalProps } from './error-message';
 import FieldGrid from './field-grid';
-import { useFormState, useFieldBridge, useArrayFieldState } from './hooks';
+import { useFieldBridge, useArrayFieldState } from './hooks';
 import type { FieldProps } from './interface';
 import Label, { type LabelProps } from './label';
 
@@ -33,9 +33,9 @@ interface MemoizedFieldProps {
 }
 
 /**
- * Skips rendering the wrapped component while the field state and every prop stay the same, as a Form update
- * re-renders all fields. `render` is ignored on a skip. Props are compared key by key because wrappers such as
- * Tooltip add and remove injected handlers via cloneElement.
+ * Skips rendering the wrapped component while the field state and every prop stay the same, as a Form or ArrayField
+ * context update re-renders the field. `render` is ignored on a skip. Props are compared key by key because wrappers
+ * such as Tooltip add and remove injected handlers via cloneElement.
  */
 const MemoizedField = memo(
     function MemoizedField({ render }: MemoizedFieldProps) {
@@ -108,8 +108,6 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
         // two Forms on a page may share a field name, so the name cannot be the DOM id
         const generatedId = useId();
 
-        const formState = useFormState();
-
         const fieldBridge = useFieldBridge();
         const inForm = fieldBridge !== undefined;
 
@@ -118,11 +116,11 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
         const { labelPosition: labelPos, labelWidth: mergeLabelWidth, labelAlign: mergeLabelAlign, labelCol: mergeLabelCol, wrapperCol: mergeWrapperCol, extraTextPosition: mergeExtraPos, trigger: mergeTrigger } = mergeFieldConfig(props, formProps);
 
         const arrayFieldState = useArrayFieldState();
-        // read from the rendered form state, not the Form instance, as a render may be discarded
-        const formValues = arrayFieldState.values ?? formState.values;
-        const initValueInFormOpts = inForm && typeof field !== 'undefined' ? ObjectUtil.get(formValues, field) : undefined;
         const inArrayField = Boolean(arrayFieldState.inArrayField);
-        const initVal = resolveFieldInitValue(initValue, initValueInFormOpts, arrayFieldState.shouldUseInitValue);
+        // read from the Form instance: subscribing to the form state would re-render every field on each change
+        const readValueInForm = () => (arrayFieldState.values ? ObjectUtil.get(arrayFieldState.values, field) : fieldBridge.getValue(field));
+        const readInitValue = () => resolveFieldInitValue(initValue, inForm && typeof field !== 'undefined' ? readValueInForm() : undefined, arrayFieldState.shouldUseInitValue);
+        const initVal = readInitValue();
 
         // copied once: the field's value must not share objects with the caller's initValue. validateStatus only
         // overrides the shown status, so it does not seed the field's own one.
@@ -164,7 +162,9 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
         // phase runs before the layout effects of the wrapped control, which may report a change with this render's props
         const view: FieldRegistrationView = { props, formProps, arrayFieldKeepState: arrayFieldState.keepState };
         const [latest] = useState(() => new LatestView(view));
-        const registration = createFieldRegistration({ id: generatedId, field, store, initValue: initVal, valuePath: options.valuePath, inArrayField }, latest.read);
+        const createRegistration = (registeredInitValue: unknown) => createFieldRegistration({ id: generatedId, field, store, initValue: registeredInitValue, valuePath: options.valuePath, inArrayField }, latest.read);
+        const registration = createRegistration(initVal);
+        const lastRegistered = useRef<{ field: string; initValue: unknown; valueInForm: unknown }>(undefined);
 
         const handleChange = (newValue: any, e: unknown, ...other: unknown[]) => {
             const fnKey = options.onKeyChangeFnName;
@@ -189,8 +189,16 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
         const registerField = useEffectEvent(() => {
             // StrictMode registers again after the mount validation set the error;
             // the foundation reads the latest store
-            fieldBridge.register(field, registration);
-            return registration;
+            // An Activity shows the field again without rendering it, so its initial value is read again here, unless the
+            // form still holds what this field registered (StrictMode): that is not an initial value
+            const last = lastRegistered.current;
+            let registered = registration;
+            if (last?.field === field) {
+                registered = createRegistration(Object.is(fieldBridge.getValue(field), last.valueInForm) ? last.initValue : readInitValue());
+            }
+            fieldBridge.register(field, registered);
+            lastRegistered.current = { field, initValue: registered.initValue, valueInForm: fieldBridge.getValue(field) };
+            return registered;
         });
         const unRegister = fieldBridge?.unRegister;
         useLayoutEffect(() => {
@@ -326,6 +334,9 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
         );
     }
 
+    // a Form whose children are a function, or whose parent calls useForm, recreates every field element on each change
+    const FieldShell = mergeOptions(opts, {}).options.shouldMemo ? memo(InjectedField) : InjectedField;
+
     function SemiField(props: any) {
         const { options, shouldInject } = mergeOptions(opts, props);
 
@@ -338,7 +349,7 @@ function createField<C extends React.ElementType>(Component: C, opts: WithFieldO
             // not a field: only the Form-specific props are dropped, the control's own ones pass through
             return <Control {...controlProps(props)} id={props.id} name={props.name} onChange={props.onChange} />;
         }
-        return <InjectedField {...props} />;
+        return <FieldShell {...props} />;
     }
     SemiField.displayName = getDisplayName(Component);
     return SemiField;
