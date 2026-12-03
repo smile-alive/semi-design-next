@@ -1,4 +1,4 @@
-import { Activity, useEffectEvent, useLayoutEffect, type FocusEventHandler } from 'react';
+import { Activity, StrictMode, useEffectEvent, useLayoutEffect, type FocusEventHandler } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { ArrayField, Form, useFieldState, useFormState, withField } from '@fibrae/semi-ui-react';
@@ -285,7 +285,29 @@ describe('Form 字段状态与发布时机', () => {
         });
     });
 
-    it.each([false, true])('嵌套 setValue 保留控件渲染阶段，shouldMemo=%s', (shouldMemo) => {
+    it.each([false, true])('Activity 再显示没有 initValue 的字段，reset 恢复隐藏期间的表单值，StrictMode=%s', (strict) => {
+        let api: FormApi;
+        const content = (mode: 'visible' | 'hidden') => {
+            const form = (
+                <Form getFormApi={(value) => (api = value)} keepState={false}>
+                    <Activity mode={mode}>
+                        <Field field="name" />
+                    </Activity>
+                </Form>
+            );
+            return strict ? <StrictMode>{form}</StrictMode> : form;
+        };
+        const { rerender } = render(content('visible'));
+        act(() => api.setValue('name', 'typed'));
+        rerender(content('hidden'));
+        act(() => api.setValue('name', 'set-while-hidden'));
+        rerender(content('visible'));
+        expect(screen.getByRole('textbox')).toHaveValue('typed');
+        act(() => api.reset());
+        expect(screen.getByRole('textbox')).toHaveValue('set-while-hidden');
+    });
+
+    it.each([false, true])('嵌套 setValue 只用新值渲染一次控件，shouldMemo=%s', (shouldMemo) => {
         const control = vi.fn<(props: ControlProps) => React.ReactNode>(Control);
         const NestedField = withField(control, { shouldMemo });
         let api: FormApi;
@@ -296,25 +318,58 @@ describe('Form 字段状态与发布时机', () => {
         );
         control.mockClear();
         act(() => api.setValue('person', { name: 'after' }));
-        expect(control.mock.calls.map(([props]) => props.value)).toEqual(shouldMemo ? ['after'] : ['before', 'after']);
+        expect(control.mock.calls.map(([props]) => props.value)).toEqual(['after']);
         expect(screen.getByRole('textbox')).toHaveValue('after');
     });
 
-    it.each([false, true])('无关字段与自身字段更新的包装控件渲染次数，shouldMemo=%s', (shouldMemo) => {
+    it.each([
+        { shouldMemo: false, children: 'element', unrelated: 0 },
+        { shouldMemo: true, children: 'element', unrelated: 0 },
+        { shouldMemo: false, children: 'function', unrelated: 1 },
+        { shouldMemo: true, children: 'function', unrelated: 0 },
+    ])('无关字段与自身字段更新的包装控件渲染次数，shouldMemo=$shouldMemo，children 为 $children', ({ shouldMemo, children, unrelated }) => {
         const control = vi.fn<(props: ControlProps) => React.ReactNode>(Control);
         const CountedField = withField(control, { shouldMemo });
         let api: FormApi;
-        render(
-            <Form getFormApi={(value) => (api = value)}>
+        const fields = () => (
+            <>
                 <CountedField field="name" initValue="init" />
                 <Field field="other" />
-            </Form>
+            </>
         );
+        render(<Form getFormApi={(value) => (api = value)}>{children === 'function' ? fields : fields()}</Form>);
         control.mockClear();
         act(() => api.setValue('other', 'other-value'));
-        expect(control).toHaveBeenCalledTimes(shouldMemo ? 0 : 1);
+        expect(control).toHaveBeenCalledTimes(unrelated);
         control.mockClear();
         act(() => api.setValue('name', 'next'));
         expect(control.mock.calls.map(([props]) => props.value)).toEqual(['next']);
+    });
+
+    it('无关字段更新时不重渲染字段外壳，Form 属性变化时重渲染', () => {
+        const shell = vi.fn<() => string>(() => 'label');
+        // the field shell reads label.text on every render, outside MemoizedField
+        const label = {
+            get text() {
+                return shell();
+            },
+        };
+        let api: FormApi;
+        const content = (disabled: boolean) => (
+            <Form disabled={disabled} getFormApi={(value) => (api = value)}>
+                {() => (
+                    <>
+                        <Field field="name" label={label} />
+                        <Field field="other" />
+                    </>
+                )}
+            </Form>
+        );
+        const { rerender } = render(content(false));
+        shell.mockClear();
+        act(() => api.setValue('other', 'other-value'));
+        expect(shell).not.toHaveBeenCalled();
+        rerender(content(true));
+        expect(shell).toHaveBeenCalled();
     });
 });
