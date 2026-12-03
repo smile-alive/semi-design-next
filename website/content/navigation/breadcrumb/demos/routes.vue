@@ -2,7 +2,7 @@
     import { IconArticle, IconHome } from '@fibrae/semi-icons-vue';
     import { Breadcrumb, type Route } from '@fibrae/semi-ui-vue';
 
-    const iconRoutes: (Route | string)[] = [{ path: '/', href: '/' }, { path: '/breadcrumb', href: '/zh-CN/navigation/breadcrumb', name: 'breadcrumb' }, 'with icon'];
+    const iconRoutes: (Route | string)[] = [{ path: '/', href: '/' }, { path: '/breadcrumb', href: '/zh-CN/vue/navigation/breadcrumb/', name: 'breadcrumb' }, 'with icon'];
 </script>
 
 <template>

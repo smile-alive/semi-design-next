@@ -1,6 +1,6 @@
 import { additionsOverReact, knownRules } from '#scripts/lib/a11y-baseline.ts';
 import { describe, expect, it } from 'vite-plus/test';
-import { frameworkHref } from '../framework-links';
+import { frameworkHref, pageHref } from '../framework-links';
 import { availableFrameworks, validateFrameworkLocales } from '../frameworks';
 
 describe('文档框架清单', () => {
@@ -34,6 +34,14 @@ describe('文档框架清单', () => {
         expect(frameworkHref('/zh-CN/react/basic/icon/#api', 'vue', targets)).toBe('/zh-CN/vue/basic/icon/#api');
         expect(frameworkHref('/zh-CN/react/basic/button', 'vue', targets)).toBe('/zh-CN/react/basic/button/');
         expect(frameworkHref('https://example.com/react/basic/icon', 'vue', targets)).toBe('https://example.com/react/basic/icon');
+        expect(frameworkHref('/zh-CN/solid/basic/icon#api', 'solid', [])).toBe('/zh-CN/solid/basic/icon/#api');
+    });
+
+    it('站内页面链接统一以斜杠结尾，文件与站外链接不变', () => {
+        expect(pageHref('/en-US')).toBe('/en-US/');
+        expect(pageHref('/en-US/react/basic/icon/?q=a.b#x.y')).toBe('/en-US/react/basic/icon/?q=a.b#x.y');
+        expect(pageHref('/en-US/react/basic/icon?q=a.b#x.y')).toBe('/en-US/react/basic/icon/?q=a.b#x.y');
+        for (const href of ['#api', '/assets/a.png', '/en-US/react/basic/icon.md', '/en-US-x', '//cdn.com/zh-CN', 'https://example.com/zh-CN']) expect(pageHref(href)).toBe(href);
     });
 });
 

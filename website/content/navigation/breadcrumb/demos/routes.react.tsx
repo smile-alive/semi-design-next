@@ -17,7 +17,7 @@ export default function BreadcrumbDemo() {
                     },
                     {
                         path: '/breadcrumb',
-                        href: '/zh-CN/navigation/breadcrumb',
+                        href: '/zh-CN/react/navigation/breadcrumb/',
                         name: 'breadcrumb',
                         icon: <IconArticle size="small" />,
                     },
