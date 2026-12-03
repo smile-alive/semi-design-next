@@ -1,7 +1,14 @@
 {
     "name": "@fibrae/semi-rspack-plugin",
     "version": "0.13.0",
-    "description": "An rspack plugin for Semi Design Next to custom theme, replace prefix and so on.",
+    "description": "Rspack plugin of Semi Design Next: replaces the CSS class prefix, controls the CSS cascade layer and removes style imports.",
+    "keywords": [
+        "rspack",
+        "rspack-plugin",
+        "css-layer",
+        "semi-design",
+        "semi-design-next"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {

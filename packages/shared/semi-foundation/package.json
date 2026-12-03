@@ -1,7 +1,18 @@
 {
     "name": "@fibrae/semi-foundation",
     "version": "0.13.0",
-    "description": "",
+    "description": "Framework-agnostic core of Semi Design Next: the component logic, SCSS styles, theme tokens and locales shared by its React, Vue, Solid and Svelte libraries.",
+    "keywords": [
+        "framework-agnostic",
+        "design-system",
+        "design-tokens",
+        "scss",
+        "css-variables",
+        "i18n",
+        "semi-design",
+        "semi-design-next",
+        "typescript"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {
@@ -47,7 +58,6 @@
         "tabbable": "^6.5.2",
         "unified": "catalog:"
     },
-    "keywords": [],
     "sideEffects": [
         "*.scss",
         "*.css"

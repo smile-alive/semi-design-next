@@ -1,7 +1,18 @@
 {
     "name": "@fibrae/semi-vite-plugin",
     "version": "0.13.0",
-    "description": "A vite plugin for Semi Design Next to custom theme, replace prefix and so on.",
+    "description": "Vite plugin of Semi Design Next: supports server-rendering hosts, replaces the CSS class prefix, controls the CSS cascade layer and removes style imports.",
+    "keywords": [
+        "vite",
+        "vite-plugin",
+        "ssr",
+        "react-router",
+        "solidstart",
+        "sveltekit",
+        "css-layer",
+        "semi-design",
+        "semi-design-next"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {

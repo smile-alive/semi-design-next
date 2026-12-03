@@ -1,7 +1,22 @@
 {
     "name": "@fibrae/semi-ai-solid",
     "version": "0.13.0",
-    "description": "Semi AI components for Solid: AIChatInput, AIChatDialogue, Chat and Sidebar.",
+    "description": "SolidJS AI chat components of Semi Design Next, a community fork of Semi Design: AIChatInput, AIChatDialogue, Chat and Sidebar.",
+    "keywords": [
+        "solid",
+        "solid-js",
+        "solidjs",
+        "ai",
+        "ai-chat",
+        "chat",
+        "chat-ui",
+        "chat-input",
+        "component-library",
+        "semi-design",
+        "semi-design-next",
+        "ssr",
+        "typescript"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {

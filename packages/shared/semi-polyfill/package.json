@@ -1,7 +1,15 @@
 {
     "name": "@fibrae/semi-polyfill",
     "version": "0.13.0",
-    "description": "Optional polyfills for the APIs Semi uses that Safari 17.2 lacks",
+    "description": "Optional polyfills for the APIs Semi Design Next uses that Safari 17.2 and 17.3 lack: AbortSignal.any and Element.checkVisibility.",
+    "keywords": [
+        "polyfill",
+        "safari",
+        "abortsignal-any",
+        "check-visibility",
+        "semi-design",
+        "semi-design-next"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {
@@ -12,10 +20,6 @@
     "bugs": {
         "url": "https://github.com/smile-alive/semi-design-next/issues"
     },
-    "keywords": [
-        "polyfill",
-        "semi"
-    ],
     "type": "module",
     "exports": {
         ".": "./dist/index.js",

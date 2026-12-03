@@ -1,7 +1,20 @@
 {
     "name": "@fibrae/semi-icons-svelte",
     "version": "0.13.0",
-    "description": "Semi icons as Svelte components; full-colour icons under @fibrae/semi-icons-svelte/lab, illustrations under @fibrae/semi-icons-svelte/illustrations",
+    "description": "Svelte 5 SVG icon components of Semi Design Next, a community fork of Semi Design. Full-color icons in /lab, illustrations in /illustrations.",
+    "keywords": [
+        "svelte",
+        "svelte5",
+        "svelte-icons",
+        "icons",
+        "svg",
+        "svg-icons",
+        "illustrations",
+        "semi-design",
+        "semi-design-next",
+        "ssr",
+        "typescript"
+    ],
     "license": "MIT",
     "homepage": "https://semi-design-next.pages.dev",
     "repository": {
