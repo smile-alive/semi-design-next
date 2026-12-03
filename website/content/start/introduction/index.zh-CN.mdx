@@ -17,6 +17,9 @@ Semi Design Next 是非官方的社区项目，与字节跳动、DouyinFE 及 Se
 ## 与上游的差异
 
 - React 19、Vue 3.5+、Solid 与 Svelte 5 四套组件库，分别是 `@fibrae/semi-ui-react`、`@fibrae/semi-ui-vue`、`@fibrae/semi-ui-solid` 与 `@fibrae/semi-ui-svelte`，共用 `@fibrae/semi-foundation`。
+- 四个框架都支持服务端渲染与 hydration，可用于 Next.js、React Router、Nuxt、SolidStart 与 SvelteKit，配置见[服务端渲染](/zh-CN/react/start/getting-started#服务端渲染)。
+- 覆写 `--semi-*` CSS 变量即可定制主题、切换暗色模式，不需要构建插件，变量清单见[设计变量](/zh-CN/react/basic/tokens)。
+- 样式位于 `@layer semi`，不限定应用的样式方案，可与 Tailwind CSS、CSS Modules、Panda CSS、StyleX 搭配，写法见[样式方案搭配](/zh-CN/react/ecosystem/styling)。
 - 支持 Chrome 120、Firefox 125、Safari 17.2 及以上。新浏览器走原生能力，旧版本由组件内的兼容写法和可选的 `@fibrae/semi-polyfill` 补齐。
 - 发布物只有 ESM，不提供 UMD 与 CDN 构建。
 - 无障碍按 WAI-ARIA 与 APG 的推荐做法实现，可访问名称与内置文案从语言包读取。
