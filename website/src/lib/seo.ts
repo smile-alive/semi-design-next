@@ -107,7 +107,10 @@ export function homeJsonLd(locale: Locale, description: string, site?: URL) {
     const website = {
         '@type': 'WebSite',
         name: 'Semi Design Next',
-        url: new URL(`/${locale}/`, site).href,
+        // Google's fallback when it rejects `name`; without one it may borrow the name of pages.dev, Cloudflare
+        alternateName: site?.hostname,
+        // Google reads a site name only for the domain root, never for a subdirectory
+        url: new URL('/', site).href,
         inLanguage: locale,
         description,
         about: libraryId(site),
