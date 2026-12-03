@@ -2,6 +2,7 @@
 // It is idempotent, so fragments that are already ids stay unchanged. Ids set here survive Astro's heading handling.
 import type { Element, ElementContent, Root } from 'hast';
 import { visit } from 'unist-util-visit';
+import { pageHref } from '../src/lib/framework-links.ts';
 
 export function makeAnchorId(text: string) {
     return text
@@ -32,8 +33,11 @@ export default function rehypeAnchorIds() {
                     node.properties.id = id;
                 }
             }
-            const href = node.tagName === 'a' ? node.properties.href : undefined;
-            if (typeof href === 'string' && (href.startsWith('#') || href.startsWith('/')) && href.includes('#')) {
+            if (node.tagName !== 'a' || typeof node.properties.href !== 'string') return;
+            // Links in generated API tables skip DocLink, so they are normalized here
+            const href = pageHref(node.properties.href);
+            node.properties.href = href;
+            if ((href.startsWith('#') || href.startsWith('/')) && href.includes('#')) {
                 const [base, fragment] = href.split('#');
                 let decoded = fragment;
                 try {

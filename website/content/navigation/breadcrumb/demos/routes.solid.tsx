@@ -9,7 +9,7 @@ export default function BreadcrumbDemo() {
         },
         {
             path: '/breadcrumb',
-            href: '/zh-CN/navigation/breadcrumb',
+            href: '/zh-CN/solid/navigation/breadcrumb/',
             name: 'breadcrumb',
         },
         'with icon',

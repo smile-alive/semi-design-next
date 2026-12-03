@@ -2,7 +2,7 @@
     import { IconArticle, IconHome } from '@fibrae/semi-icons-svelte';
     import { Breadcrumb, type BreadcrumbRoute } from '@fibrae/semi-ui-svelte';
 
-    const iconRoutes: (BreadcrumbRoute | string)[] = [{ path: '/', href: '/' }, { path: '/breadcrumb', href: '/zh-CN/navigation/breadcrumb', name: 'breadcrumb' }, 'with icon'];
+    const iconRoutes: (BreadcrumbRoute | string)[] = [{ path: '/', href: '/' }, { path: '/breadcrumb', href: '/zh-CN/svelte/navigation/breadcrumb/', name: 'breadcrumb' }, 'with icon'];
 </script>
 
 <!-- Several breadcrumbs on one page are told apart by aria-label -->
