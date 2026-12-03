@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-scss-compile",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "CLI and JS API that compile the Semi Design Next component styles into one CSS file, with custom class prefixes and a Tailwind CSS v4 theme mapping.",
     "keywords": [
         "cli",

@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-nuxt",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Nuxt module of Semi Design Next: makes its Vue 3 components work under server-side rendering and hydration.",
     "keywords": [
         "nuxt",

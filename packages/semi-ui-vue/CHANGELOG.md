@@ -1,5 +1,12 @@
 # @fibrae/semi-ui-vue
 
+## 0.13.1
+
+### Patch Changes
+
+- @fibrae/semi-icons-vue@0.13.1
+    - @fibrae/semi-foundation@0.13.1
+
 ## 0.13.0
 
 ### Patch Changes

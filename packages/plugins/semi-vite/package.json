@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-vite-plugin",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Vite plugin of Semi Design Next: supports server-rendering hosts, replaces the CSS class prefix, controls the CSS cascade layer and removes style imports.",
     "keywords": [
         "vite",

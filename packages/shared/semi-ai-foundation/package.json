@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-ai-foundation",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Framework-agnostic core of the Semi Design Next AI chat components: logic, SCSS styles and tiptap editor plugins.",
     "keywords": [
         "framework-agnostic",

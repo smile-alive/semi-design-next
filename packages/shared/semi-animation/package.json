@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-animation",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Semi Design Next animation presets: easings and springs for Motion, and framework-agnostic View Transition classes.",
     "keywords": [
         "animation",

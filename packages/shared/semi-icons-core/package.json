@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-icons-core",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Framework-agnostic SVG icon data and styles of Semi Design Next. Full-color icons in /lab, illustrations in /illustrations.",
     "keywords": [
         "icons",

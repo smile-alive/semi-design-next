@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-rspack-plugin",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Rspack plugin of Semi Design Next: replaces the CSS class prefix, controls the CSS cascade layer and removes style imports.",
     "keywords": [
         "rspack",

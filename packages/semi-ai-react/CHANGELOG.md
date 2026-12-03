@@ -1,5 +1,15 @@
 # @fibrae/semi-ai-react
 
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [c236eef]
+    - @fibrae/semi-ui-react@0.13.1
+    - @fibrae/semi-icons-react@0.13.1
+    - @fibrae/semi-ai-foundation@0.13.1
+    - @fibrae/semi-foundation@0.13.1
+
 ## 0.13.0
 
 ### Patch Changes

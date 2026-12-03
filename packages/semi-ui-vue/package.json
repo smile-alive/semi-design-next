@@ -1,6 +1,6 @@
 {
     "name": "@fibrae/semi-ui-vue",
-    "version": "0.13.0",
+    "version": "0.13.1",
     "description": "Vue 3 component library of Semi Design Next, a community fork of Semi Design, with SSR, CSS variable theming, dark mode and accessible components.",
     "keywords": [
         "vue",
