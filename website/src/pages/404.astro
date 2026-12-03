@@ -10,7 +10,7 @@ const { Text } = Typography;
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en-US">
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -27,8 +27,8 @@ const { Text } = Typography;
                 </Fragment>
                 <h1 slot="title">404</h1>
                 <Fragment slot="description">
-                    <p>页面不存在。<Text link={{ href: '/zh-CN/' }}>返回首页</Text></p>
-                    <p lang="en">This page does not exist. <Text link={{ href: '/en-US/' }}>Back to home</Text></p>
+                    <p>This page does not exist. <Text link={{ href: '/en-US/' }}>Back to home</Text></p>
+                    <p lang="zh-CN">页面不存在。<Text link={{ href: '/zh-CN/' }}>返回首页</Text></p>
                 </Fragment>
             </Empty>
         </main>
